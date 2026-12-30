@@ -9,11 +9,12 @@ import { useAudioPlayer, ARABIC_RECITERS, type AudioMode, type ReciterId } from 
 import { useBookmarks } from '@/src/features/reader/hooks/useBookmarks';
 import { useDatabaseContext } from '@/src/shared/providers/DatabaseProvider';
 import { useVocabulary } from '@/src/features/vocabulary/hooks/useVocabulary';
+import { loadKnownWords, type KnownWords } from '@/src/features/vocabulary/lib/known-words';
 import { useSurahWords } from '@/src/features/vocabulary/hooks/useSurahWords';
 import { useWordAudio } from '@/src/features/vocabulary/hooks/useWordAudio';
 import { WordDetailSheet } from '@/src/features/vocabulary/components/WordDetailSheet';
 import { useGamificationStore, COIN_REWARDS } from '@/src/shared/stores/gamificationStore';
-import { useGamificationSync } from '@/src/features/gamification/hooks/useGamificationSync';
+import { useGamificationPersist } from '@/src/features/gamification/hooks/useGamificationSync';
 import { CoinPopup, type CoinPopupRef } from '@/src/features/gamification/components/CoinPopup';
 import { AyahCard } from '@/src/features/reader/components/AyahCard';
 import { SurahPicker } from '@/src/features/reader/components/SurahPicker';
@@ -21,14 +22,17 @@ import { TafsirSheet } from '@/src/features/reader/components/TafsirSheet';
 import { NotesSheet } from '@/src/features/reader/components/NotesSheet';
 import { ContextSheet } from '@/src/features/reader/components/ContextSheet';
 import { useContextTafsir } from '@/src/features/reader/hooks/useContextTafsir';
+import { bnNumber, surahName } from '@/src/shared/lib/bengali';
 import { FadeInView } from '@/src/shared/components/FadeInView';
-import { colors, fonts, spacing } from '@/src/shared/lib/theme';
+import { colors, fonts, spacing, STATUS_BAR_OFFSET } from '@/src/shared/lib/theme';
+import { localDateStr } from '@/src/shared/lib/date';
 import type { Ayah, WordInAyah } from '@/src/types/quran';
 
 export default function ReaderScreen() {
-  const params = useLocalSearchParams<{ surahId?: string }>();
+  const params = useLocalSearchParams<{ surahId?: string; ayahId?: string; at?: string }>();
   const [currentSurahId, setCurrentSurahId] = useState(1);
   const [initialLoaded, setInitialLoaded] = useState(false);
+  const [resumeAyahId, setResumeAyahId] = useState<number | null>(null);
   const [pickerVisible, setPickerVisible] = useState(false);
   const flatListRef = useRef<FlatList<Ayah>>(null);
   const tafsirSheetRef = useRef<BottomSheetModalRef>(null);
@@ -37,37 +41,43 @@ export default function ReaderScreen() {
   const coinPopupRef = useRef<CoinPopupRef | null>(null);
   const [selectedAyah, setSelectedAyah] = useState<Ayah | null>(null);
   const contextTafsir = useContextTafsir();
-  const readAyahIds = useRef(new Set<number>());
+  const readAyahIds = useRef(new Set<number>()); // ayahs already counted on readDate
+  const readDate = useRef(localDateStr());
   const { db } = useDatabaseContext();
 
-  // Navigate to surah from route params (e.g. from Profile)
+  // Navigate to surah (and ayah) from route params, e.g. from Profile or a mood.
+  // `at` changes on every visit, so the same ayah can be opened twice.
   useEffect(() => {
     if (params.surahId) {
       const id = parseInt(params.surahId, 10);
       if (id >= 1 && id <= 114) {
         setCurrentSurahId(id);
         flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+        if (params.ayahId) setResumeAyahId(Number(params.ayahId));
       }
     }
-  }, [params.surahId]);
+  }, [params.surahId, params.ayahId, params.at]);
 
   // Restore last read position + load today's already-read ayah IDs
   useEffect(() => {
     if (initialLoaded) return;
     (async () => {
       try {
-        // 1. Restore last surah (only if no route param)
+        // 1. Restore last surah + ayah (only if no route param)
         if (!params.surahId) {
-          const lastPos = await db.getFirstAsync<{ current_surah_id: number }>(
-            'SELECT current_surah_id FROM user_progress WHERE id = 1'
+          const lastPos = await db.getFirstAsync<{ current_surah_id: number; current_ayah_id: number }>(
+            'SELECT current_surah_id, current_ayah_id FROM user_progress WHERE id = 1'
           );
           if (lastPos?.current_surah_id && lastPos.current_surah_id >= 1 && lastPos.current_surah_id <= 114) {
             setCurrentSurahId(lastPos.current_surah_id);
+            if (lastPos.current_ayah_id && lastPos.current_ayah_id > 0) {
+              setResumeAyahId(lastPos.current_ayah_id);
+            }
           }
         }
 
         // 2. Load today's already-read ayah IDs to prevent double-counting
-        const today = new Date().toISOString().split('T')[0];
+        const today = localDateStr();
         const rows = await db.getAllAsync<{ ayah_id: number }>(
           'SELECT ayah_id FROM reading_history WHERE read_date = ?',
           [today]
@@ -85,10 +95,32 @@ export default function ReaderScreen() {
 
   const { surah, ayahs, tafsirs, isLoading, error } = useSurahReader(currentSurahId);
   const { surahs } = useSurahList();
-  const { recordAyahRead: recordToHistory, flush: flushHistory } = useReadingProgress();
+
+  // Scroll to last-read ayah once both initialLoaded and correct ayahs are ready
+  useEffect(() => {
+    if (!initialLoaded || !resumeAyahId || !ayahs.length) return;
+    const idx = ayahs.findIndex((a) => a.id === resumeAyahId);
+    if (idx > 0) {
+      // Clear first to prevent re-triggering
+      setResumeAyahId(null);
+      // Delay to let FlatList measure items
+      setTimeout(() => {
+        flatListRef.current?.scrollToIndex({ index: idx, animated: false, viewOffset: 0 });
+      }, 300);
+    } else if (idx === 0) {
+      // First ayah — no scroll needed
+      setResumeAyahId(null);
+    }
+    // If idx === -1, ayahs for the correct surah haven't loaded yet — wait
+  }, [initialLoaded, resumeAyahId, ayahs]);
+  const { recordAyahRead: recordToHistory } = useReadingProgress();
   const audio = useAudioPlayer(ayahs);
   const { bookmarkedIds, isBookmarked, toggleBookmark } = useBookmarks();
   const vocab = useVocabulary();
+  const [knownWords, setKnownWords] = useState<KnownWords>(new Set());
+  useEffect(() => {
+    loadKnownWords(db).then(setKnownWords).catch((err) => console.error('[Reader] known words error:', err));
+  }, [db, vocab.learnedIds]);
   const { wordsMap } = useSurahWords(currentSurahId);
   const wordAudio = useWordAudio(db);
   const wordDetailSheetRef = useRef<BottomSheetModalRef>(null);
@@ -102,10 +134,15 @@ export default function ReaderScreen() {
   const completeDailyGoal = useGamificationStore((s) => s.completeDailyGoal);
   const dailyProgress = useGamificationStore((s) => s.dailyProgress);
   const dailyGoalAyahs = useGamificationStore((s) => s.dailyGoalAyahs);
-  const { persistState } = useGamificationSync();
+  const persistState = useGamificationPersist();
 
   // Track viewed ayahs via viewability
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    const today = localDateStr();
+    if (readDate.current !== today) {
+      readDate.current = today;
+      readAyahIds.current.clear();
+    }
     for (const token of viewableItems) {
       const ayah = token.item as Ayah;
       if (ayah && !readAyahIds.current.has(ayah.id)) {
@@ -118,8 +155,8 @@ export default function ReaderScreen() {
         if (newCount >= dailyGoalAyahs && !useGamificationStore.getState().dailyProgress.goalCompleted) {
           completeDailyGoal();
           coinPopupRef.current?.show(COIN_REWARDS.DAILY_GOAL_COMPLETE, 'দৈনিক লক্ষ্য!');
-          persistState();
         }
+        persistState();
       }
     }
   }, [markAyahRead, completeDailyGoal, dailyGoalAyahs, persistState, recordToHistory]);
@@ -186,11 +223,11 @@ export default function ReaderScreen() {
   // Stop audio on surah change
   const handleSurahSelect = useCallback((id: number) => {
     audio.stop();
-    flushHistory();
     setCurrentSurahId(id);
     setPickerVisible(false);
+    setResumeAyahId(null);
     flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [flushHistory, audio]);
+  }, [audio]);
 
   const goToPrev = useCallback(() => {
     if (currentSurahId > 1) {
@@ -211,11 +248,11 @@ export default function ReaderScreen() {
     return (
       <FadeInView style={styles.surahHeader}>
         <Text style={styles.surahArabic}>{surah.name_arabic}</Text>
-        <Text style={styles.surahBengali}>{surah.name_bengali}</Text>
         <Text style={styles.surahMeta}>
-          {surah.revelation_place === 'makkah' ? 'মাক্কী' : 'মাদানী'} • {surah.verses_count} আয়াত
+          {surah.revelation_place === 'makkah' ? 'মাক্কী' : 'মাদানী'} • {bnNumber(surah.verses_count)} আয়াত
         </Text>
-        {surah.id !== 9 && (
+        {/* Al-Fatiha has it as its first ayah, At-Tawba has none */}
+        {surah.id !== 9 && surah.id !== 1 && (
           <Text style={styles.bismillah}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
         )}
       </FadeInView>
@@ -248,6 +285,7 @@ export default function ReaderScreen() {
         hasTafsir={tafsirs.has(verseKey)}
         isBookmarked={isBookmarked(item.id)}
         wordsForAyah={wordsMap.get(item.id)}
+        knownWords={knownWords}
         onTafsirPress={handleTafsirPress}
         onContextPress={handleContextPress}
         onNotesPress={handleNotesPress}
@@ -261,7 +299,7 @@ export default function ReaderScreen() {
         audioMode={audio.audioMode}
       />
     );
-  }, [tafsirs, bookmarkedIds, isBookmarked, wordsMap, handleTafsirPress, handleContextPress, handleNotesPress, handleBookmarkPress, handleWordPress, handleAudioPress, handleAudioLongPress, audio.playbackState, audio.currentAyahId, audio.audioProgress, audio.audioMode]);
+  }, [tafsirs, bookmarkedIds, isBookmarked, wordsMap, knownWords, handleTafsirPress, handleContextPress, handleNotesPress, handleBookmarkPress, handleWordPress, handleAudioPress, handleAudioLongPress, audio.playbackState, audio.currentAyahId, audio.audioProgress, audio.audioMode]);
 
   if (isLoading) {
     return (
@@ -296,8 +334,11 @@ export default function ReaderScreen() {
         </Pressable>
 
         <Pressable onPress={() => setPickerVisible(true)} style={styles.navCenter}>
-          <Text style={styles.navTitle}>{surah.name_arabic}</Text>
-          <Text style={styles.navSubtitle}>{surah.name_bengali} ▾</Text>
+          <Text style={styles.navTitle}>সূরা {surahName(surah.id)}</Text>
+          <View style={styles.navChange}>
+            <Text style={styles.navSubtitle}>সূরা বদলান</Text>
+            <Ionicons name="chevron-down" size={14} color={colors.sakina[600]} />
+          </View>
         </Pressable>
 
         <Pressable
@@ -349,6 +390,15 @@ export default function ReaderScreen() {
         showsVerticalScrollIndicator={false}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
+        onScrollToIndexFailed={(info) => {
+          // Scroll to the end of what's rendered, then retry
+          const offset = info.averageItemLength * info.index;
+          flatListRef.current?.scrollToOffset({ offset, animated: false });
+          setTimeout(() => {
+            flatListRef.current?.scrollToIndex({ index: info.index, animated: false });
+          }, 50);
+        }}
+        initialNumToRender={20}
       />
 
       {/* Surah picker modal */}
@@ -457,7 +507,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 56,
+    paddingTop: STATUS_BAR_OFFSET,
     paddingBottom: 12,
     paddingHorizontal: spacing.md,
     backgroundColor: colors.white,
@@ -488,9 +538,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.sm,
   },
+  navChange: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   navTitle: {
-    fontSize: 22,
-    fontFamily: fonts.arabic,
+    fontSize: 19,
+    lineHeight: 30,
+    fontFamily: fonts.bengaliBold,
     color: colors.midnight[800],
   },
   navSubtitle: {
@@ -533,7 +585,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   audioModeText: {
-    fontSize: 12,
+    fontSize: 14,
+    lineHeight: 22,
     fontFamily: fonts.bengaliMedium,
     color: colors.midnight[400],
   },
@@ -541,17 +594,17 @@ const styles = StyleSheet.create({
     color: colors.sakina[700],
   },
   stopBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.midnight[400],
     alignItems: 'center',
     justifyContent: 'center',
   },
   reciterBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.sakina[50],
     alignItems: 'center',
     justifyContent: 'center',
@@ -621,17 +674,11 @@ const styles = StyleSheet.create({
     color: colors.midnight[800],
     marginBottom: 8,
   },
-  surahBengali: {
-    fontSize: 18,
-    fontFamily: fonts.bengaliMedium,
-    color: colors.midnight[500],
-    marginBottom: 4,
-  },
   surahMeta: {
     fontSize: 14,
     fontFamily: fonts.bengali,
-    color: colors.midnight[300],
-    marginBottom: 24,
+    color: colors.midnight[400],
+    marginBottom: 12,
   },
   bismillah: {
     fontSize: 26,

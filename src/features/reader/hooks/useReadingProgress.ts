@@ -2,8 +2,11 @@
 // Records each ayah read to reading_history, saves last position to user_progress.
 // Provides Quran completion stats.
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { surahName } from '@/src/shared/lib/bengali';
+import { useState, useEffect, useCallback } from 'react';
 import { useDatabaseContext } from '@/src/shared/providers/DatabaseProvider';
+import { localDateStr } from '@/src/shared/lib/date';
+import { useUserStore } from '@/src/shared/stores/userStore';
 
 export interface ReadingStats {
   totalUniqueAyahsRead: number;
@@ -29,10 +32,9 @@ const TOTAL_AYAHS = 6236;
 
 export function useReadingProgress() {
   const { db } = useDatabaseContext();
+  const syncVersion = useUserStore((s) => s.syncVersion);
   const [stats, setStats] = useState<ReadingStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const pendingWrites = useRef<Array<{ ayahId: number; surahId: number; verseNumber: number }>>([]);
-  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadStats = useCallback(async () => {
     try {
@@ -78,12 +80,12 @@ export function useReadingProgress() {
         totalAyahs: TOTAL_AYAHS,
         completionPercent: totalRead / TOTAL_AYAHS,
         lastSurahId: lastRow?.surah_id ?? 1,
-        lastSurahName: lastRow?.name_bengali ?? '',
+        lastSurahName: lastRow ? surahName(lastRow.surah_id) : '',
         lastAyahNumber: lastRow?.verse_number ?? 1,
         surahProgress: surahRows.map((r) => ({
           surahId: r.surah_id,
           nameArabic: r.name_arabic,
-          nameBengali: r.name_bengali,
+          nameBengali: surahName(r.surah_id),
           versesCount: r.verses_count,
           versesRead: r.verses_read,
           percent: r.verses_read / r.verses_count,
@@ -99,47 +101,22 @@ export function useReadingProgress() {
 
   useEffect(() => {
     loadStats();
-  }, [loadStats]);
+  }, [loadStats, syncVersion]);
 
-  // Batch-write read ayahs (debounced to reduce DB writes)
-  const flushPending = useCallback(async () => {
-    if (pendingWrites.current.length === 0) return;
-    const batch = [...pendingWrites.current];
-    pendingWrites.current = [];
-
-    const today = new Date().toISOString().split('T')[0];
+  const recordAyahRead = useCallback(async (ayahId: number, surahId: number, verseNumber: number) => {
     try {
-      for (const { ayahId, surahId, verseNumber } of batch) {
-        await db.runAsync(
-          `INSERT OR IGNORE INTO reading_history (ayah_id, surah_id, verse_number, read_date) VALUES (?, ?, ?, ?)`,
-          ayahId, surahId, verseNumber, today
-        );
-      }
-      // Update last position
-      const last = batch[batch.length - 1];
+      await db.runAsync(
+        `INSERT OR IGNORE INTO reading_history (ayah_id, surah_id, verse_number, read_date) VALUES (?, ?, ?, ?)`,
+        ayahId, surahId, verseNumber, localDateStr()
+      );
       await db.runAsync(
         `UPDATE user_progress SET current_surah_id = ?, current_ayah_id = ?, updated_at = datetime('now') WHERE id = 1`,
-        last.surahId, last.ayahId
+        surahId, ayahId
       );
     } catch (err) {
-      console.error('[ReadingProgress] flush error:', err);
+      console.error('[ReadingProgress] recordAyahRead error:', err);
     }
   }, [db]);
 
-  const recordAyahRead = useCallback((ayahId: number, surahId: number, verseNumber: number) => {
-    pendingWrites.current.push({ ayahId, surahId, verseNumber });
-    // Debounce: flush every 2 seconds
-    if (flushTimer.current) clearTimeout(flushTimer.current);
-    flushTimer.current = setTimeout(() => {
-      flushPending();
-    }, 2000);
-  }, [flushPending]);
-
-  // Flush on unmount
-  const flush = useCallback(() => {
-    if (flushTimer.current) clearTimeout(flushTimer.current);
-    flushPending();
-  }, [flushPending]);
-
-  return { stats, loading, recordAyahRead, flush, reload: loadStats };
+  return { stats, loading, recordAyahRead, reload: loadStats };
 }

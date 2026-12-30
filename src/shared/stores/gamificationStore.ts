@@ -5,6 +5,7 @@
 
 import { create } from 'zustand';
 import { getCurrentRank, getNextRank, getProgressToNextRank } from '@/src/features/gamification/constants/ranks';
+import { localDateStr } from '@/src/shared/lib/date';
 import type { Rank } from '@/src/features/gamification/constants/ranks';
 
 // Coin reward amounts
@@ -13,7 +14,11 @@ export const COIN_REWARDS = {
   TAFSIR_READ: 5,
   NOTE_WRITTEN: 3,
   AYAH_READ: 1,
+  LESSON_COMPLETE: 10,
+  REVIEW_COMPLETE: 5,
 } as const;
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 interface DailyProgress {
   date: string; // YYYY-MM-DD
@@ -54,10 +59,9 @@ interface GamificationState {
   markTafsirRead: () => void;
   markNoteWritten: () => void;
   completeDailyGoal: () => void;
-  updateStreak: (today: string) => void;
   setDailyGoal: (count: number) => void;
   hydrate: (state: Partial<GamificationState>) => void;
-  resetDailyIfNeeded: (today: string) => void;
+  startNewDayIfNeeded: () => void;
 }
 
 function deriveRankFields(coins: number) {
@@ -73,19 +77,36 @@ function calcNurLevel(streak: number): number {
   return Math.max(1, Math.min(10, streak));
 }
 
-function todayStr(): string {
-  return new Date().toISOString().split('T')[0];
-}
-
 function emptyDailyProgress(goalTarget: number): DailyProgress {
   return {
-    date: todayStr(),
+    date: localDateStr(),
     ayahsRead: 0,
     goalTarget,
     goalCompleted: false,
     coinsEarned: 0,
     tafsirsRead: 0,
     notesWritten: 0,
+  };
+}
+
+/** Reset daily progress on a new day, and the streak if a whole day was missed. */
+function rollOverDay(state: GamificationState): GamificationState {
+  const today = localDateStr();
+  const dailyProgress =
+    state.dailyProgress.date === today
+      ? state.dailyProgress
+      : emptyDailyProgress(state.dailyGoalAyahs);
+
+  const missedADay =
+    state.currentStreak > 0 &&
+    state.lastSessionDate !== null &&
+    Date.parse(today) - Date.parse(state.lastSessionDate) > MS_PER_DAY;
+
+  if (dailyProgress === state.dailyProgress && !missedADay) return state;
+  return {
+    ...state,
+    dailyProgress,
+    ...(missedADay && { currentStreak: 0, nurLevel: calcNurLevel(0) }),
   };
 }
 
@@ -104,14 +125,16 @@ export const useGamificationStore = create<GamificationState>((set, get) => ({
   ...deriveRankFields(0),
 
   addCoins: (amount, _reason) =>
-    set((state) => {
+    set((prev) => {
+      const state = rollOverDay(prev);
       const newCoins = state.ilmCoins + amount;
       const dp = { ...state.dailyProgress, coinsEarned: state.dailyProgress.coinsEarned + amount };
       return { ilmCoins: newCoins, dailyProgress: dp, ...deriveRankFields(newCoins) };
     }),
 
   markAyahRead: () =>
-    set((state) => {
+    set((prev) => {
+      const state = rollOverDay(prev);
       const newTotal = state.totalAyahsRead + 1;
       const dp = { ...state.dailyProgress, ayahsRead: state.dailyProgress.ayahsRead + 1 };
       const newCoins = state.ilmCoins + COIN_REWARDS.AYAH_READ;
@@ -125,7 +148,8 @@ export const useGamificationStore = create<GamificationState>((set, get) => ({
     }),
 
   markTafsirRead: () =>
-    set((state) => {
+    set((prev) => {
+      const state = rollOverDay(prev);
       const dp = { ...state.dailyProgress, tafsirsRead: state.dailyProgress.tafsirsRead + 1 };
       const newCoins = state.ilmCoins + COIN_REWARDS.TAFSIR_READ;
       dp.coinsEarned += COIN_REWARDS.TAFSIR_READ;
@@ -133,7 +157,8 @@ export const useGamificationStore = create<GamificationState>((set, get) => ({
     }),
 
   markNoteWritten: () =>
-    set((state) => {
+    set((prev) => {
+      const state = rollOverDay(prev);
       const dp = { ...state.dailyProgress, notesWritten: state.dailyProgress.notesWritten + 1 };
       const newCoins = state.ilmCoins + COIN_REWARDS.NOTE_WRITTEN;
       dp.coinsEarned += COIN_REWARDS.NOTE_WRITTEN;
@@ -141,7 +166,8 @@ export const useGamificationStore = create<GamificationState>((set, get) => ({
     }),
 
   completeDailyGoal: () =>
-    set((state) => {
+    set((prev) => {
+      const state = rollOverDay(prev);
       if (state.dailyProgress.goalCompleted) return state;
       const newCoins = state.ilmCoins + COIN_REWARDS.DAILY_GOAL_COMPLETE;
       const newStreak = state.currentStreak + 1;
@@ -157,23 +183,10 @@ export const useGamificationStore = create<GamificationState>((set, get) => ({
         longestStreak: newLongest,
         nurLevel: calcNurLevel(newStreak),
         totalSessions: state.totalSessions + 1,
-        lastSessionDate: todayStr(),
+        lastSessionDate: localDateStr(),
         dailyProgress: dp,
         ...deriveRankFields(newCoins),
       };
-    }),
-
-  updateStreak: (today) =>
-    set((state) => {
-      if (!state.lastSessionDate) return state;
-      const last = new Date(state.lastSessionDate);
-      const now = new Date(today);
-      const diffDays = Math.floor((now.getTime() - last.getTime()) / (1000 * 60 * 60 * 24));
-      if (diffDays > 1) {
-        // Streak broken — dim the nur
-        return { currentStreak: 0, nurLevel: 1 };
-      }
-      return state;
     }),
 
   setDailyGoal: (count) =>
@@ -182,13 +195,7 @@ export const useGamificationStore = create<GamificationState>((set, get) => ({
       dailyProgress: { ...state.dailyProgress, goalTarget: count },
     })),
 
-  resetDailyIfNeeded: (today) =>
-    set((state) => {
-      if (state.dailyProgress.date !== today) {
-        return { dailyProgress: emptyDailyProgress(state.dailyGoalAyahs) };
-      }
-      return state;
-    }),
+  startNewDayIfNeeded: () => set(rollOverDay),
 
   hydrate: (incoming) =>
     set((state) => {

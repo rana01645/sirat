@@ -1,9 +1,12 @@
 // src/features/gamification/hooks/useGamificationSync.ts
-// Hydrates gamification store from SQLite on mount, persists changes back.
+// Loads the gamification store from SQLite, and saves it back.
 
 import { useEffect, useCallback } from 'react';
+import { AppState } from 'react-native';
 import { useDatabaseContext } from '@/src/shared/providers/DatabaseProvider';
 import { useGamificationStore } from '@/src/shared/stores/gamificationStore';
+import { localDateStr } from '@/src/shared/lib/date';
+import { useUserStore } from '@/src/shared/stores/userStore';
 
 interface GamificationRow {
   ilm_coins: number;
@@ -28,16 +31,17 @@ interface ProgressRow {
   daily_goal_ayahs: number;
 }
 
-export function useGamificationSync() {
+/** Load saved progress into the store. Mount once, above every screen that shows it. */
+export function useGamificationHydration() {
   const { db } = useDatabaseContext();
+  const syncVersion = useUserStore((s) => s.syncVersion);
   const hydrate = useGamificationStore((s) => s.hydrate);
-  const resetDailyIfNeeded = useGamificationStore((s) => s.resetDailyIfNeeded);
-  const updateStreak = useGamificationStore((s) => s.updateStreak);
+  const startNewDayIfNeeded = useGamificationStore((s) => s.startNewDayIfNeeded);
 
   // Hydrate from DB on mount
   useEffect(() => {
     (async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = localDateStr();
 
       // Load gamification state
       const gam = await db.getFirstAsync<GamificationRow>(
@@ -81,22 +85,31 @@ export function useGamificationSync() {
         });
       }
 
-      // Check if streak is broken
-      updateStreak(today);
-      resetDailyIfNeeded(today);
+      startNewDayIfNeeded();
     })();
-  }, [db, hydrate, resetDailyIfNeeded, updateStreak]);
+  }, [db, syncVersion, hydrate, startNewDayIfNeeded]);
 
-  // Persist to DB
-  const persistState = useCallback(async () => {
+  // The app may have been left open overnight
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active') startNewDayIfNeeded();
+    });
+    return () => subscription.remove();
+  }, [startNewDayIfNeeded]);
+}
+
+/** Returns a function that saves the store to SQLite. Call it after every change. */
+export function useGamificationPersist() {
+  const { db } = useDatabaseContext();
+
+  return useCallback(async () => {
     const state = useGamificationStore.getState();
-    const today = new Date().toISOString().split('T')[0];
 
     await db.runAsync(
       `UPDATE gamification_state SET
         ilm_coins = ?, current_streak = ?, longest_streak = ?,
         nur_level = ?, total_ayahs_read = ?, total_sessions = ?,
-        last_session_date = ?, updated_at = datetime('now')
+        last_session_date = ?
       WHERE id = 1`,
       state.ilmCoins,
       state.currentStreak,
@@ -118,7 +131,7 @@ export function useGamificationSync() {
          coins_earned = excluded.coins_earned,
          tafsirs_read = excluded.tafsirs_read,
          notes_written = excluded.notes_written`,
-      today,
+      state.dailyProgress.date,
       state.dailyProgress.ayahsRead,
       state.dailyProgress.goalTarget,
       state.dailyProgress.goalCompleted ? 1 : 0,
@@ -127,6 +140,4 @@ export function useGamificationSync() {
       state.dailyProgress.notesWritten
     );
   }, [db]);
-
-  return { persistState };
 }

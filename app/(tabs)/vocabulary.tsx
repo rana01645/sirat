@@ -15,6 +15,7 @@ import { WordDetailSheet } from '@/src/features/vocabulary/components/WordDetail
 import type { BottomSheetModalRef } from '@/src/shared/components/BottomSheetModal';
 import { useDatabaseContext } from '@/src/shared/providers/DatabaseProvider';
 import type { Word } from '@/src/types/quran';
+import { bnNumber } from '@/src/shared/lib/bengali';
 import { colors, fonts } from '@/src/shared/lib/theme';
 
 type FilterMode = 'all' | 'learned' | 'unlearned';
@@ -120,7 +121,7 @@ export default function VocabularyScreen() {
         {/* Top row: rank badge + play + learned check */}
         <View style={styles.wordTopRow}>
           <View style={styles.rankBadge}>
-            <Text style={styles.rankText}>#{item.rank}</Text>
+            <Text style={styles.rankText}>{bnNumber(item.rank)}</Text>
           </View>
           <View style={styles.wordTopActions}>
             <Pressable
@@ -165,11 +166,11 @@ export default function VocabularyScreen() {
         <View style={styles.wordStatsRow}>
           <View style={styles.statChip}>
             <Ionicons name="pie-chart-outline" size={11} color={colors.sakina[500]} />
-            <Text style={styles.statChipText}>{coverageDisplay}%</Text>
+            <Text style={styles.statChipText}>{bnNumber(coverageDisplay)}%</Text>
           </View>
           <View style={styles.statChip}>
             <Ionicons name="repeat-outline" size={11} color={colors.midnight[400]} />
-            <Text style={styles.statChipText}>{item.frequency}বার</Text>
+            <Text style={styles.statChipText}>{bnNumber(item.frequency)} বার</Text>
           </View>
           {item.root ? (
             <View style={styles.statChip}>
@@ -186,32 +187,15 @@ export default function VocabularyScreen() {
 
   const listHeader = useMemo(() => (
     <>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.headerTitle}>কুরআনের শব্দভান্ডার</Text>
-            <Text style={styles.headerSub}>শব্দ শিখুন, কুরআন বুঝুন</Text>
-          </View>
-          <Pressable
-            onPress={() => setShowStats(true)}
-            style={styles.infoBtn}
-            hitSlop={8}
-          >
-            <Ionicons name="information-circle-outline" size={26} color={colors.sakina[600]} />
-          </Pressable>
-        </View>
-      </View>
-
       {/* Coverage hero card */}
       <View style={styles.heroCard}>
         <View style={styles.heroTop}>
           <View style={styles.heroStatMain}>
-            <Text style={styles.heroPct}>{coveragePct.toFixed(1)}%</Text>
-            <Text style={styles.heroLabel}>কুরআন বুঝতে পারবেন</Text>
+            <Text style={styles.heroPct}>{bnNumber(coveragePct.toFixed(1))}%</Text>
+            <Text style={styles.heroLabel}>কুরআনের শব্দ আপনার চেনা</Text>
           </View>
           <View style={styles.heroStatSide}>
-            <Text style={styles.heroCount}>{stats.learnedCount}</Text>
+            <Text style={styles.heroCount}>{bnNumber(stats.learnedCount)}</Text>
             <Text style={styles.heroCountLabel}>শব্দ শিখেছেন</Text>
           </View>
         </View>
@@ -239,6 +223,22 @@ export default function VocabularyScreen() {
     <View style={styles.screen}>
       {/* Fixed search + filter */}
       <View style={styles.searchFilterFixed}>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.headerRow}>
+            <View>
+              <Text style={styles.headerTitle}>কুরআনের শব্দভান্ডার</Text>
+              <Text style={styles.headerSub}>শব্দ শিখুন, কুরআন বুঝুন</Text>
+            </View>
+            <Pressable
+              onPress={() => setShowStats(true)}
+              style={styles.infoBtn}
+              hitSlop={8}
+            >
+              <Ionicons name="information-circle-outline" size={26} color={colors.sakina[600]} />
+            </Pressable>
+          </View>
+        </View>
         <View style={styles.searchRow}>
           <View style={styles.searchBox}>
             <Ionicons name="search" size={18} color={colors.midnight[300]} />
@@ -267,11 +267,11 @@ export default function VocabularyScreen() {
               onPress={() => setFilter(mode)}
             >
               <Text style={[styles.filterText, filter === mode && styles.filterTextActive]}>
-                {mode === 'all' ? 'সব' : mode === 'learned' ? '✓ শেখা' : '○ না শেখা'}
+                {mode === 'all' ? 'সব' : mode === 'learned' ? 'শেখা' : 'বাকি'}
               </Text>
             </Pressable>
           ))}
-          <Text style={styles.filterCount}>{filteredWords.length}টি শব্দ</Text>
+          <Text style={styles.filterCount}>{bnNumber(filteredWords.length)}টি শব্দ</Text>
         </View>
       </View>
 
@@ -313,7 +313,7 @@ export default function VocabularyScreen() {
         <Pressable style={styles.modalOverlay} onPress={() => setShowStats(false)}>
           <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation?.()}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>📊 শব্দভান্ডার পরিসংখ্যান</Text>
+              <Text style={styles.modalTitle}>শব্দভান্ডার পরিসংখ্যান</Text>
               <Pressable onPress={() => setShowStats(false)} hitSlop={8}>
                 <Ionicons name="close" size={24} color={colors.midnight[400]} />
               </Pressable>
@@ -325,15 +325,15 @@ export default function VocabularyScreen() {
                 <Text style={styles.statsSectionTitle}>আপনার অগ্রগতি</Text>
                 <View style={styles.statsGrid}>
                   <View style={styles.statsGridItem}>
-                    <Text style={styles.statsGridValue}>{stats.learnedCount}</Text>
+                    <Text style={styles.statsGridValue}>{bnNumber(stats.learnedCount)}</Text>
                     <Text style={styles.statsGridLabel}>শব্দ শিখেছেন</Text>
                   </View>
                   <View style={styles.statsGridItem}>
-                    <Text style={styles.statsGridValue}>{coveragePct.toFixed(1)}%</Text>
-                    <Text style={styles.statsGridLabel}>কুরআন বুঝবেন</Text>
+                    <Text style={styles.statsGridValue}>{bnNumber(coveragePct.toFixed(1))}%</Text>
+                    <Text style={styles.statsGridLabel}>চেনা শব্দ</Text>
                   </View>
                   <View style={styles.statsGridItem}>
-                    <Text style={styles.statsGridValue}>{stats.totalWords}</Text>
+                    <Text style={styles.statsGridValue}>{bnNumber(stats.totalWords)}</Text>
                     <Text style={styles.statsGridLabel}>মোট শব্দ</Text>
                   </View>
                 </View>
@@ -341,9 +341,9 @@ export default function VocabularyScreen() {
 
               {/* Coverage brackets */}
               <View style={styles.statsSection}>
-                <Text style={styles.statsSectionTitle}>🔑 শব্দ শিখলে কত% কুরআন বুঝবেন</Text>
+                <Text style={styles.statsSectionTitle}>কত শব্দ শিখলে কুরআনের কতটা চেনা হবে</Text>
                 <Text style={styles.statsSectionHint}>
-                  কুরআনে মোট ৭৭,৪৩০টি শব্দ আছে। সবচেয়ে বেশি ব্যবহৃত শব্দ আগে শিখলে দ্রুত বুঝতে পারবেন।
+                  কুরআনে মোট ৭৭,৪৩০টি শব্দ আছে। সবচেয়ে বেশি ব্যবহৃত শব্দ আগে শিখলে দ্রুত এগোনো যায়।
                 </Text>
                 {frequencyBrackets.map((b) => (
                   <View key={b.count} style={styles.bracketRow}>
@@ -353,13 +353,13 @@ export default function VocabularyScreen() {
                         size={18}
                         color={stats.learnedCount >= b.count ? colors.sakina[500] : colors.midnight[200]}
                       />
-                      <Text style={styles.bracketWords}>শীর্ষ {b.count}টি শব্দ</Text>
+                      <Text style={styles.bracketWords}>শীর্ষ {bnNumber(b.count)}টি শব্দ</Text>
                     </View>
                     <View style={styles.bracketRight}>
                       <View style={styles.bracketBarTrack}>
                         <View style={[styles.bracketBarFill, { width: `${b.coverage}%` }]} />
                       </View>
-                      <Text style={styles.bracketPct}>{b.coverage}%</Text>
+                      <Text style={styles.bracketPct}>{bnNumber(b.coverage)}%</Text>
                     </View>
                   </View>
                 ))}
@@ -369,7 +369,7 @@ export default function VocabularyScreen() {
               <View style={[styles.statsSection, styles.motivationBox]}>
                 <Text style={styles.motivationEmoji}>💡</Text>
                 <Text style={styles.motivationText}>
-                  কুরআনের সবচেয়ে বেশি ব্যবহৃত মাত্র ৫০০টি শব্দ শিখলেই আপনি প্রায় ৫০% কুরআন বুঝতে পারবেন!
+                  কুরআনের সবচেয়ে বেশি ব্যবহৃত ৫০০টি শব্দ শিখলে কুরআনের প্রায় অর্ধেক শব্দ আপনার চেনা হয়ে যাবে।
                 </Text>
               </View>
             </ScrollView>
@@ -389,7 +389,7 @@ function MilestoneMarker({ pct, current }: { pct: number; current: number }) {
         size={14}
         color={reached ? colors.nur[500] : colors.midnight[200]}
       />
-      <Text style={[styles.milestoneText, reached && styles.milestoneReached]}>{pct}%</Text>
+      <Text style={[styles.milestoneText, reached && styles.milestoneReached]}>{bnNumber(pct)}%</Text>
     </View>
   );
 }
@@ -405,9 +405,9 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   header: {
-    paddingTop: 16,
-    paddingHorizontal: 24,
-    paddingBottom: 8,
+    paddingTop: 4,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
   },
   headerTitle: {
     fontSize: 24,
@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
   heroStatMain: {},
   heroPct: {
     fontSize: 42,
-    fontWeight: '700',
+    fontFamily: fonts.bengaliBold,
     color: colors.sakina[600],
   },
   heroLabel: {
@@ -457,11 +457,11 @@ const styles = StyleSheet.create({
   },
   heroCount: {
     fontSize: 28,
-    fontWeight: '700',
+    fontFamily: fonts.bengaliBold,
     color: colors.nur[600],
   },
   heroCountLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: fonts.bengali,
     color: colors.midnight[400],
   },
@@ -489,13 +489,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   milestoneText: {
-    fontSize: 10,
+    fontSize: 13,
     color: colors.midnight[300],
     fontWeight: '500',
   },
   milestoneReached: {
     color: colors.nur[600],
-    fontWeight: '700',
+    fontFamily: fonts.bengaliBold,
   },
 
   // Search
@@ -549,7 +549,7 @@ const styles = StyleSheet.create({
     color: colors.sakina[700],
   },
   filterCount: {
-    fontSize: 12,
+    fontSize: 13,
     color: colors.midnight[300],
     marginLeft: 'auto',
   },
@@ -579,8 +579,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   rankText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 13,
+    fontFamily: fonts.bengaliBold,
     color: colors.midnight[400],
   },
   wordTopActions: {
@@ -617,12 +617,12 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   statChipText: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: fonts.bengali,
     color: colors.midnight[500],
   },
   statChipTextArabic: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: fonts.arabic,
     color: colors.midnight[500],
   },
@@ -698,7 +698,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   statsSectionHint: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: fonts.bengali,
     color: colors.midnight[400],
     marginBottom: 12,
@@ -717,11 +717,11 @@ const styles = StyleSheet.create({
   },
   statsGridValue: {
     fontSize: 22,
-    fontWeight: '700',
+    fontFamily: fonts.bengaliBold,
     color: colors.sakina[600],
   },
   statsGridLabel: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: fonts.bengali,
     color: colors.midnight[400],
     marginTop: 2,
@@ -765,7 +765,7 @@ const styles = StyleSheet.create({
   },
   bracketPct: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bengaliBold,
     color: colors.sakina[600],
     width: 44,
     textAlign: 'right',

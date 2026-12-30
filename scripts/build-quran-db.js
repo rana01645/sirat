@@ -8,6 +8,7 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const DATA_DIR = path.join(__dirname, '..', 'assets', 'data');
+const JSON_DIR = path.join(__dirname, '..', 'public', 'data');
 const DB_PATH = path.join(DATA_DIR, 'quran.db');
 
 // Remove existing DB if present
@@ -17,11 +18,11 @@ if (fs.existsSync(DB_PATH)) {
 }
 
 // Load JSON data
-const surahs = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'surahs.json'), 'utf8'));
-const ayahs = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'ayahs.json'), 'utf8'));
-const translations = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'translations_bn.json'), 'utf8'));
+const surahs = JSON.parse(fs.readFileSync(path.join(JSON_DIR, 'surahs.json'), 'utf8'));
+const ayahs = JSON.parse(fs.readFileSync(path.join(JSON_DIR, 'ayahs.json'), 'utf8'));
+const translations = JSON.parse(fs.readFileSync(path.join(JSON_DIR, 'translations_bn.json'), 'utf8'));
 
-const tafsirPath = path.join(DATA_DIR, 'tafsir_bn.json');
+const tafsirPath = path.join(JSON_DIR, 'tafsir_bn.json');
 const tafsirList = fs.existsSync(tafsirPath)
   ? JSON.parse(fs.readFileSync(tafsirPath, 'utf8'))
   : [];

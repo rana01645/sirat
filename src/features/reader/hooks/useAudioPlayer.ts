@@ -24,9 +24,9 @@ export const ARABIC_RECITERS = [
   { id: 'ar.abdulbasitmurattal', name: 'আব্দুল বাসিত', englishName: 'Abdul Basit', bitrate: 192 },
   { id: 'ar.husary', name: 'মাহমুদ আল-হুসারি', englishName: 'Husary', bitrate: 128 },
   { id: 'ar.minshawi', name: 'মিনশাওয়ি', englishName: 'Minshawi', bitrate: 128 },
-  { id: 'ar.abdurrahmaansudais', name: 'সুদাইস', englishName: 'As-Sudais', bitrate: 128 },
+  { id: 'ar.abdurrahmaansudais', name: 'সুদাইস', englishName: 'As-Sudais', bitrate: 192 },
   { id: 'ar.mahermuaiqly', name: 'মাহের আল-মুআইকলি', englishName: 'Maher Al Muaiqly', bitrate: 128 },
-  { id: 'ar.saoodshuraym', name: 'সাউদ আশ-শুরাইম', englishName: 'Ash-Shuraym', bitrate: 128 },
+  { id: 'ar.saoodshuraym', name: 'সাউদ আশ-শুরাইম', englishName: 'Ash-Shuraym', bitrate: 64 },
   { id: 'ar.hudhaify', name: 'হুযাইফি', englishName: 'Hudhaify', bitrate: 128 },
 ] as const;
 
@@ -58,6 +58,12 @@ const SURAH_OFFSETS = [
 
 function getSequentialAyahNumber(surahId: number, verseNumber: number): number {
   return SURAH_OFFSETS[surahId - 1] + verseNumber;
+}
+
+/** The recitation of a whole ayah by the default reciter. */
+export function getAyahAudioUrl(surahId: number, verseNumber: number): string {
+  const [reciter] = ARABIC_RECITERS;
+  return getArabicAudioUrl(reciter.id, reciter.bitrate, surahId, verseNumber);
 }
 
 function getArabicAudioUrl(edition: string, bitrate: number, surahId: number, verseNumber: number): string {
@@ -101,6 +107,7 @@ export function useAudioPlayer(ayahs: Ayah[]) {
   const sequentialIndexRef = useRef<number>(-1);
   const isMountedRef = useRef(true);
   const isStoppingRef = useRef(false);
+  const playIdRef = useRef(0); // the latest request to play; older ones still loading are dropped
   const audioModeRef = useRef<AudioMode>('arabic');
 
   useEffect(() => {
@@ -134,8 +141,9 @@ export function useAudioPlayer(ayahs: Ayah[]) {
 
   // Play an MP3 from URL (Arabic CDN or Bengali local/CDN)
   const playAudioFile = useCallback(async (ayah: Ayah, mode: AudioMode): Promise<boolean> => {
+    const playId = ++playIdRef.current;
     await cleanup();
-    if (isStoppingRef.current) return false;
+    if (isStoppingRef.current || playId !== playIdRef.current) return false;
 
     let url: string;
     if (mode === 'arabic') {
@@ -152,6 +160,11 @@ export function useAudioPlayer(ayahs: Ayah[]) {
         { uri: url },
         { shouldPlay: true, progressUpdateIntervalMillis: 100 },
       );
+      // Stopped, or another ayah chosen, while this one was loading
+      if (playId !== playIdRef.current || !isMountedRef.current) {
+        await sound.unloadAsync();
+        return false;
+      }
       soundRef.current = sound;
       safeSetState({ playbackState: 'playing' });
 
@@ -175,6 +188,7 @@ export function useAudioPlayer(ayahs: Ayah[]) {
         });
       });
     } catch {
+      if (playId !== playIdRef.current) return false;
       safeSetState({ playbackState: 'idle', currentAyahId: null, audioProgress: 0 });
       return false;
     }
@@ -229,6 +243,7 @@ export function useAudioPlayer(ayahs: Ayah[]) {
   // Stop completely
   const stop = useCallback(async () => {
     isStoppingRef.current = true;
+    playIdRef.current++;
     await cleanup();
     safeSetState({ playbackState: 'idle', currentAyahId: null, isSequentialMode: false, audioProgress: 0 });
   }, [cleanup, safeSetState]);
