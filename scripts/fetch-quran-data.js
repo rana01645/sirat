@@ -2,12 +2,12 @@
  * fetch-quran-data.js
  *
  * Downloads authentic Quranic data from the Quran.com v4 API
- * and saves raw JSON into assets/data/ for offline SQLite seeding.
+ * and saves raw JSON into public/data/ for offline SQLite seeding.
  *
  * Endpoints:
- *   1. Surah metadata (Bengali)  → assets/data/surahs.json
- *   2. Uthmani Arabic text        → assets/data/ayahs.json
- *   3. Bengali translation (#161) → assets/data/translations_bn.json
+ *   1. Surah metadata (Bengali)  → public/data/surahs.json
+ *   2. Uthmani Arabic text        → public/data/ayahs.json
+ *   3. Bengali translation (#161) → public/data/translations_bn.json
  *
  * Usage: node scripts/fetch-quran-data.js
  */
@@ -15,7 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const OUTPUT_DIR = path.join(__dirname, '..', 'assets', 'data');
+const OUTPUT_DIR = path.join(__dirname, '..', 'public', 'data');
 
 const ENDPOINTS = [
   {

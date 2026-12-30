@@ -215,9 +215,9 @@ async function prepareWebContent(database: WebSQLiteDatabase): Promise<void> {
   console.log('[Web Seeder] Seeding database from JSON...');
 
   const [surahsRes, ayahsRes, translationsRes] = await Promise.all([
-    fetch('/assets/data/surahs.json').then(r => r.json()),
-    fetch('/assets/data/ayahs.json').then(r => r.json()),
-    fetch('/assets/data/translations_bn.json').then(r => r.json()),
+    fetch('/data/surahs.json').then(r => r.json()),
+    fetch('/data/ayahs.json').then(r => r.json()),
+    fetch('/data/translations_bn.json').then(r => r.json()),
   ]);
 
   const chapters = surahsRes.chapters;
@@ -247,7 +247,7 @@ async function prepareWebContent(database: WebSQLiteDatabase): Promise<void> {
 
   // Seed tafsir
   try {
-    const tafsirRes = await fetch('/assets/data/tafsir_bn.json').then(r => r.json());
+    const tafsirRes = await fetch('/data/tafsir_bn.json').then(r => r.json());
     const tafsirs = tafsirRes.tafsirs || tafsirRes;
     if (Array.isArray(tafsirs) && tafsirs.length > 0) {
       await database.withTransactionAsync(async () => {
@@ -269,7 +269,7 @@ async function prepareWebContent(database: WebSQLiteDatabase): Promise<void> {
 
   // Seed vocabulary words
   try {
-    const words: Array<{id: number; arabic: string; root: string | null; bengali: string; english: string | null; frequency: number; rank: number | null}> = await fetch('/assets/data/words.json').then(r => r.json());
+    const words: Array<{id: number; arabic: string; root: string | null; bengali: string; english: string | null; frequency: number; rank: number | null}> = await fetch('/data/words.json').then(r => r.json());
     if (Array.isArray(words) && words.length > 0) {
       await database.withTransactionAsync(async () => {
         for (const w of words) {
@@ -288,7 +288,7 @@ async function prepareWebContent(database: WebSQLiteDatabase): Promise<void> {
 
   // Seed word occurrences
   try {
-    const occurrences: Array<{word_id: number; ayah_id: number; position: number}> = await fetch('/assets/data/word_occurrences.json').then(r => r.json());
+    const occurrences: Array<{word_id: number; ayah_id: number; position: number}> = await fetch('/data/word_occurrences.json').then(r => r.json());
     if (Array.isArray(occurrences) && occurrences.length > 0) {
       await database.withTransactionAsync(async () => {
         for (const o of occurrences) {
@@ -307,7 +307,7 @@ async function prepareWebContent(database: WebSQLiteDatabase): Promise<void> {
 
   // Seed emotions
   try {
-    const emotions: Array<{ayah_id: number; emotion: string; relevance: number}> = await fetch('/assets/data/emotions.json').then(r => r.json());
+    const emotions: Array<{ayah_id: number; emotion: string; relevance: number}> = await fetch('/data/emotions.json').then(r => r.json());
     if (Array.isArray(emotions) && emotions.length > 0) {
       await database.withTransactionAsync(async () => {
         for (const e of emotions) {

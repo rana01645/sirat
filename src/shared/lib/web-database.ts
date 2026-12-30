@@ -7,6 +7,7 @@
 //   <name>:cache  tafsir fetched from the network
 // On open, the user and cache rows replace whatever the database file holds.
 
+import { Asset } from 'expo-asset';
 import initSqlJs, { type Database as SqlJsDatabase, type SqlValue } from 'sql.js';
 
 const IDB_NAME = 'sirat_sqljs';
@@ -289,8 +290,9 @@ let sqlPromise: ReturnType<typeof initSqlJs> | null = null;
 
 function getSqlJs() {
   if (!sqlPromise) {
-    // Host WASM locally to avoid CDN/MIME issues
-    sqlPromise = initSqlJs({ locateFile: () => '/sql-wasm.wasm' });
+    // Bundled with the app, so it always matches the installed sql.js version
+    const wasm = Asset.fromModule(require('sql.js/dist/sql-wasm.wasm'));
+    sqlPromise = initSqlJs({ locateFile: () => wasm.uri });
   }
   return sqlPromise;
 }

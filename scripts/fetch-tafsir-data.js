@@ -1,7 +1,7 @@
 // scripts/fetch-tafsir-data.js
 // Fetches Bengali tafsir (Ahsanul Bayaan, ID: 165) per chapter from Quran.com v4 API.
 // Concise footnote-style tafsir — ideal for Clear Quran UX.
-// Saves to assets/data/tafsir_bn.json
+// Saves to public/data/tafsir_bn.json
 
 const https = require('https');
 const fs = require('fs');
@@ -9,7 +9,7 @@ const path = require('path');
 
 const TAFSIR_ID = 165;
 const TOTAL_CHAPTERS = 114;
-const OUTPUT_FILE = path.join(__dirname, '..', 'assets', 'data', 'tafsir_bn.json');
+const OUTPUT_FILE = path.join(__dirname, '..', 'public', 'data', 'tafsir_bn.json');
 const DELAY_MS = 300; // be kind to the API
 
 function fetch(url) {

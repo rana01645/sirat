@@ -35,16 +35,7 @@
       "expo-router",
       "expo-sqlite",
       "expo-secure-store",
-      [
-        "expo-asset",
-        {
-          "assets": [
-            "./assets/data/surahs.json",
-            "./assets/data/ayahs.json",
-            "./assets/data/translations_bn.json"
-          ]
-        }
-      ]
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true
