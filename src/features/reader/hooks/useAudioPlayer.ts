@@ -24,9 +24,9 @@ export const ARABIC_RECITERS = [
   { id: 'ar.abdulbasitmurattal', name: 'আব্দুল বাসিত', englishName: 'Abdul Basit', bitrate: 192 },
   { id: 'ar.husary', name: 'মাহমুদ আল-হুসারি', englishName: 'Husary', bitrate: 128 },
   { id: 'ar.minshawi', name: 'মিনশাওয়ি', englishName: 'Minshawi', bitrate: 128 },
-  { id: 'ar.abdurrahmaansudais', name: 'সুদাইস', englishName: 'As-Sudais', bitrate: 128 },
+  { id: 'ar.abdurrahmaansudais', name: 'সুদাইস', englishName: 'As-Sudais', bitrate: 192 },
   { id: 'ar.mahermuaiqly', name: 'মাহের আল-মুআইকলি', englishName: 'Maher Al Muaiqly', bitrate: 128 },
-  { id: 'ar.saoodshuraym', name: 'সাউদ আশ-শুরাইম', englishName: 'Ash-Shuraym', bitrate: 128 },
+  { id: 'ar.saoodshuraym', name: 'সাউদ আশ-শুরাইম', englishName: 'Ash-Shuraym', bitrate: 64 },
   { id: 'ar.hudhaify', name: 'হুযাইফি', englishName: 'Hudhaify', bitrate: 128 },
 ] as const;
 

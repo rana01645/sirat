@@ -7,7 +7,6 @@ import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useGamificationStore } from '@/src/shared/stores/gamificationStore';
-import { useGamificationSync } from '@/src/features/gamification/hooks/useGamificationSync';
 import { useDailyBite } from '@/src/features/gamification/hooks/useDailyBite';
 import { NurLantern } from '@/src/features/gamification/components/NurLantern';
 import { DailyProgressRing } from '@/src/features/gamification/components/DailyProgressRing';
@@ -20,9 +19,6 @@ import { colors, fonts, spacing, STATUS_BAR_OFFSET } from '@/src/shared/lib/them
 export default function HomeScreen() {
   const router = useRouter();
   const coinPopupRef = useRef<CoinPopupRef | null>(null);
-
-  // Sync gamification state with SQLite
-  useGamificationSync();
 
   const {
     ilmCoins, nurLevel, currentStreak, longestStreak,

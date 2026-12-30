@@ -54,25 +54,12 @@ export function useContextTafsir() {
   const [loading, setLoading] = useState(false);
   const [contextData, setContextData] = useState<ContextData | null>(null);
 
-  const ensureTable = useCallback(async () => {
-    await db.execAsync(`
-      CREATE TABLE IF NOT EXISTS context_cache (
-        verse_key TEXT PRIMARY KEY,
-        nuzul_story TEXT NOT NULL,
-        source TEXT NOT NULL,
-        fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
-      );
-    `);
-  }, [db]);
-
   const fetchContext = useCallback(async (surahId: number, verseNumber: number): Promise<ContextData | null> => {
     const verseKey = `${surahId}:${verseNumber}`;
     setLoading(true);
     setContextData(null);
 
     try {
-      await ensureTable();
-
       // 1. Check cache
       const cached = await db.getFirstAsync<{
         verse_key: string; nuzul_story: string; source: string;
@@ -127,7 +114,7 @@ export function useContextTafsir() {
       setLoading(false);
       return null;
     }
-  }, [db, ensureTable]);
+  }, [db]);
 
   return { loading, contextData, fetchContext };
 }

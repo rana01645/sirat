@@ -4,6 +4,7 @@
 // Web: uses sql.js (in-memory SQLite with IndexedDB persistence) — no OPFS needed.
 
 import { Platform } from 'react-native';
+import type { WebSQLiteDatabase } from './web-database';
 
 const DB_NAME = 'quran_app.db';
 const DB_VERSION = 2; // v2: added words + word_occurrences tables
@@ -17,6 +18,28 @@ export interface AppDatabase {
   withTransactionAsync(callback: () => Promise<void>): Promise<void>;
   closeAsync(): Promise<void>;
 }
+
+// User tables added after the first release, so missing from older databases
+const USER_TABLES_SQL = `
+  CREATE TABLE IF NOT EXISTS bookmarks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ayah_id INTEGER NOT NULL UNIQUE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (ayah_id) REFERENCES ayahs(id)
+  );
+  CREATE TABLE IF NOT EXISTS learned_words (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    word_id INTEGER NOT NULL UNIQUE,
+    learned_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (word_id) REFERENCES words(id)
+  );
+  CREATE TABLE IF NOT EXISTS context_cache (
+    verse_key TEXT PRIMARY KEY,
+    nuzul_story TEXT NOT NULL,
+    source TEXT NOT NULL,
+    fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`;
 
 let db: AppDatabase | null = null;
 let dbInitPromise: Promise<AppDatabase> | null = null;
@@ -53,7 +76,18 @@ async function initNativeDatabase(): Promise<AppDatabase> {
 async function initWebDatabase(): Promise<AppDatabase> {
   const { openWebDatabase } = await import('./web-database');
   const database = await openWebDatabase(DB_NAME);
+  await prepareWebContent(database);
+  await database.execAsync(`
+    ${USER_TABLES_SQL}
+    INSERT OR IGNORE INTO user_progress (id) VALUES (1);
+    INSERT OR IGNORE INTO gamification_state (id) VALUES (1);
+  `);
+  await database.restoreRows();
+  return database;
+}
 
+/** Create the tables and, on first visit, download and store the Quran content. */
+async function prepareWebContent(database: WebSQLiteDatabase): Promise<void> {
   // Create all tables
   await database.execAsync(`
     CREATE TABLE IF NOT EXISTS surahs (
@@ -161,16 +195,22 @@ async function initWebDatabase(): Promise<AppDatabase> {
     CREATE INDEX IF NOT EXISTS idx_word_occ_ayah ON word_occurrences(ayah_id);
   `);
 
-  // Check if already seeded
-  const surahCount = await database.getFirstAsync<{ count: number }>(
-    'SELECT COUNT(*) as count FROM surahs'
-  );
-  const wordCount = await database.getFirstAsync<{ count: number }>(
-    'SELECT COUNT(*) as count FROM words'
-  );
-  if (surahCount && surahCount.count >= 114 && wordCount && wordCount.count > 0) {
-    return database;
-  }
+  // Already seeded? Emotions go in last, but older builds skipped parts that failed to load.
+  const seeded = await database.getFirstAsync<{ complete: number }>(`
+    SELECT (SELECT COUNT(*) FROM surahs) >= 114
+      AND EXISTS (SELECT 1 FROM tafsirs)
+      AND EXISTS (SELECT 1 FROM words)
+      AND EXISTS (SELECT 1 FROM word_occurrences)
+      AND EXISTS (SELECT 1 FROM ayah_emotions) AS complete
+  `);
+  if (seeded?.complete) return;
+
+  // Start clean so that a partly seeded database doesn't end up with duplicates.
+  let complete = true;
+  await database.execAsync(`
+    DELETE FROM tafsirs;
+    DELETE FROM word_occurrences;
+  `);
 
   console.log('[Web Seeder] Seeding database from JSON...');
 
@@ -223,11 +263,9 @@ async function initWebDatabase(): Promise<AppDatabase> {
       });
     }
   } catch {
+    complete = false;
     console.warn('[Web Seeder] Tafsir data not available');
   }
-
-  await database.runAsync('INSERT OR IGNORE INTO user_progress (id) VALUES (1)');
-  await database.runAsync('INSERT OR IGNORE INTO gamification_state (id) VALUES (1)');
 
   // Seed vocabulary words
   try {
@@ -244,6 +282,7 @@ async function initWebDatabase(): Promise<AppDatabase> {
       console.log(`[Web Seeder] Inserted ${words.length} words`);
     }
   } catch {
+    complete = false;
     console.warn('[Web Seeder] Words data not available');
   }
 
@@ -262,6 +301,7 @@ async function initWebDatabase(): Promise<AppDatabase> {
       console.log(`[Web Seeder] Inserted ${occurrences.length} word occurrences`);
     }
   } catch {
+    complete = false;
     console.warn('[Web Seeder] Word occurrences data not available');
   }
 
@@ -280,11 +320,14 @@ async function initWebDatabase(): Promise<AppDatabase> {
       console.log(`[Web Seeder] Inserted ${emotions.length} emotion tags`);
     }
   } catch {
+    complete = false;
     console.warn('[Web Seeder] Emotions data not available');
   }
 
-  console.log('[Web Seeder] ✅ Seeding complete');
-  return database;
+  if (complete) {
+    await database.saveContent();
+    console.log('[Web Seeder] ✅ Seeding complete');
+  }
 }
 
 // ── Public API ─────────────────────────────────────────────────────
@@ -306,31 +349,7 @@ export async function getDatabase(): Promise<AppDatabase> {
       PRAGMA user_version = ${DB_VERSION};
     `);
 
-    await db.execAsync(`
-      CREATE TABLE IF NOT EXISTS bookmarks (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        ayah_id INTEGER NOT NULL UNIQUE,
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
-        FOREIGN KEY (ayah_id) REFERENCES ayahs(id)
-      );
-      CREATE TABLE IF NOT EXISTS learned_words (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        word_id INTEGER NOT NULL UNIQUE,
-        learned_at TEXT NOT NULL DEFAULT (datetime('now')),
-        FOREIGN KEY (word_id) REFERENCES words(id)
-      );
-    `);
-
-    // On web, persist DB before page unloads
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.addEventListener('beforeunload', () => {
-        if (db) {
-          db.closeAsync().catch(() => {});
-          db = null;
-          dbInitPromise = null;
-        }
-      });
-    }
+    await db.execAsync(USER_TABLES_SQL);
 
     return db;
   })();

@@ -1,7 +1,7 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
@@ -9,7 +9,6 @@ import 'react-native-reanimated';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useLoadCustomFonts } from '@/src/shared/hooks/useLoadCustomFonts';
 import { DatabaseProvider } from '@/src/shared/providers/DatabaseProvider';
-import { AuthProvider, useAuth } from '@/src/shared/providers/AuthProvider';
 
 export {
   ErrorBoundary,
@@ -53,29 +52,12 @@ function RootLayoutNav() {
 
   return (
     <DatabaseProvider>
-      <AuthProvider>
-        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <RecoveryRedirect />
-          <Stack>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="auth" options={{ headerShown: false, presentation: 'modal' }} />
-            <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-          </Stack>
-        </ThemeProvider>
-      </AuthProvider>
+      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <Stack>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+        </Stack>
+      </ThemeProvider>
     </DatabaseProvider>
   );
-}
-
-function RecoveryRedirect() {
-  const { isRecovery } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (isRecovery) {
-      router.push('/auth');
-    }
-  }, [isRecovery, router]);
-
-  return null;
 }

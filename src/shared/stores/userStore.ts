@@ -18,10 +18,6 @@ interface UserState {
   longestStreak: number;
   lastReadDate: string | null;
 
-  // Auth
-  isAuthenticated: boolean;
-  userId: string | null;
-
   // Sync version — bumped after cloud pull so dependent hooks can reload
   syncVersion: number;
 
@@ -31,7 +27,6 @@ interface UserState {
   setOnboardingCompleted: (completed: boolean) => void;
   updateProgress: (surahId: number, ayahId: number, ayahsRead: number) => void;
   updateStreak: (streak: number, longest: number, lastDate: string) => void;
-  setAuth: (userId: string | null) => void;
   hydrate: (state: Partial<UserState>) => void;
   bumpSyncVersion: () => void;
 }
@@ -49,8 +44,6 @@ export const useUserStore = create<UserState>((set) => ({
   longestStreak: 0,
   lastReadDate: null,
 
-  isAuthenticated: false,
-  userId: null,
   syncVersion: 0,
 
   setReadingLevel: (level) => set({ readingLevel: level }),
@@ -64,7 +57,6 @@ export const useUserStore = create<UserState>((set) => ({
     })),
   updateStreak: (streak, longest, lastDate) =>
     set({ currentStreak: streak, longestStreak: longest, lastReadDate: lastDate }),
-  setAuth: (userId) => set({ isAuthenticated: !!userId, userId }),
   hydrate: (state) => set(state),
   bumpSyncVersion: () => set((s) => ({ syncVersion: s.syncVersion + 1 })),
 }));

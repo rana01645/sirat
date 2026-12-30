@@ -20,7 +20,7 @@ const RANK_COLORS: Record<string, string> = {
 
 export function RankDetailSheet({ sheetRef, currentRankId, ilmCoins }: RankDetailSheetProps) {
   return (
-    <BottomSheetModal ref={sheetRef} snapPoint={0.85}>
+    <BottomSheetModal ref={sheetRef} heightFraction={0.85}>
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>আধ্যাত্মিক পদমর্যাদা</Text>
         <Text style={styles.subtitle}>কুরআনের সাথে আপনার যাত্রার স্তর</Text>
@@ -28,7 +28,7 @@ export function RankDetailSheet({ sheetRef, currentRankId, ilmCoins }: RankDetai
         {RANKS.map((rank, index) => {
           const isCurrent = rank.id === currentRankId;
           const isUnlocked = ilmCoins >= rank.minCoins;
-          const accentColor = RANK_COLORS[rank.id] ?? colors.primary;
+          const accentColor = RANK_COLORS[rank.id] ?? colors.sakina[600];
 
           return (
             <View
@@ -41,7 +41,7 @@ export function RankDetailSheet({ sheetRef, currentRankId, ilmCoins }: RankDetai
             >
               {/* Header row */}
               <View style={styles.rankHeader}>
-                <View style={[styles.rankIcon, { backgroundColor: isUnlocked ? accentColor : colors.muted }]}>
+                <View style={[styles.rankIcon, { backgroundColor: isUnlocked ? accentColor : colors.midnight[300] }]}>
                   <Ionicons
                     name={rank.icon as keyof typeof Ionicons.glyphMap}
                     size={22}
@@ -62,14 +62,14 @@ export function RankDetailSheet({ sheetRef, currentRankId, ilmCoins }: RankDetai
                   ) : isUnlocked ? (
                     <Ionicons name="checkmark-circle" size={22} color={accentColor} />
                   ) : (
-                    <Ionicons name="lock-closed" size={18} color={colors.muted} />
+                    <Ionicons name="lock-closed" size={18} color={colors.midnight[300]} />
                   )}
                 </View>
               </View>
 
               {/* Coin threshold */}
               <View style={styles.coinRow}>
-                <Ionicons name="sparkles" size={14} color={isUnlocked ? '#F59E0B' : colors.muted} />
+                <Ionicons name="sparkles" size={14} color={isUnlocked ? '#F59E0B' : colors.midnight[300]} />
                 <Text style={[styles.coinText, !isUnlocked && styles.textLocked]}>
                   {rank.maxCoins
                     ? `${rank.minCoins} — ${rank.maxCoins} ইলম কয়েন`
@@ -131,26 +131,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   title: {
-    fontFamily: fonts.bengaliSemiBold,
+    fontFamily: fonts.bengaliBold,
     fontSize: 22,
-    color: colors.text,
+    color: colors.midnight[800],
     textAlign: 'center',
     marginBottom: 4,
   },
   subtitle: {
     fontFamily: fonts.bengali,
     fontSize: 14,
-    color: colors.muted,
+    color: colors.midnight[300],
     textAlign: 'center',
     marginBottom: spacing.lg,
   },
   rankItem: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.nur[100],
     borderRadius: 16,
     padding: spacing.md,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: colors.surface,
+    borderColor: colors.nur[100],
   },
   rankLocked: {
     opacity: 0.6,
@@ -174,16 +174,16 @@ const styles = StyleSheet.create({
   rankArabic: {
     fontFamily: fonts.arabic,
     fontSize: 20,
-    color: colors.text,
+    color: colors.midnight[800],
     lineHeight: 28,
   },
   rankBengaliTitle: {
-    fontFamily: fonts.bengaliSemiBold,
+    fontFamily: fonts.bengaliBold,
     fontSize: 16,
-    color: colors.text,
+    color: colors.midnight[800],
   },
   textLocked: {
-    color: colors.muted,
+    color: colors.midnight[300],
   },
   rankBadge: {
     marginLeft: 8,
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   currentBadgeText: {
-    fontFamily: fonts.bengaliSemiBold,
+    fontFamily: fonts.bengaliBold,
     fontSize: 12,
     color: colors.white,
   },
@@ -207,12 +207,12 @@ const styles = StyleSheet.create({
   coinText: {
     fontFamily: fonts.bengali,
     fontSize: 13,
-    color: colors.muted,
+    color: colors.midnight[300],
   },
   meaningText: {
     fontFamily: fonts.bengali,
     fontSize: 14,
-    color: colors.secondaryText,
+    color: colors.midnight[400],
     lineHeight: 22,
   },
   motivationBox: {
@@ -222,15 +222,15 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   motivationLabel: {
-    fontFamily: fonts.bengaliSemiBold,
+    fontFamily: fonts.bengaliBold,
     fontSize: 13,
-    color: colors.primary,
+    color: colors.sakina[600],
     marginBottom: 4,
   },
   motivationText: {
     fontFamily: fonts.bengali,
     fontSize: 13,
-    color: colors.text,
+    color: colors.midnight[800],
     lineHeight: 20,
   },
   connector: {
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   connectorLine: {
     width: 2,
     height: 20,
-    backgroundColor: colors.muted,
+    backgroundColor: colors.midnight[300],
     borderRadius: 1,
     opacity: 0.3,
   },
@@ -248,24 +248,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 8,
     padding: spacing.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.nur[100],
     borderRadius: 16,
   },
   progressTitle: {
     fontFamily: fonts.bengali,
     fontSize: 14,
-    color: colors.muted,
+    color: colors.midnight[300],
     marginBottom: 4,
   },
   progressCoins: {
-    fontFamily: fonts.bengaliSemiBold,
+    fontFamily: fonts.bengaliBold,
     fontSize: 32,
     color: '#F59E0B',
   },
   progressHint: {
     fontFamily: fonts.bengali,
     fontSize: 13,
-    color: colors.secondaryText,
+    color: colors.midnight[400],
     marginTop: 4,
     textAlign: 'center',
   },

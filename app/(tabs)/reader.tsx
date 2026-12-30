@@ -13,7 +13,7 @@ import { useSurahWords } from '@/src/features/vocabulary/hooks/useSurahWords';
 import { useWordAudio } from '@/src/features/vocabulary/hooks/useWordAudio';
 import { WordDetailSheet } from '@/src/features/vocabulary/components/WordDetailSheet';
 import { useGamificationStore, COIN_REWARDS } from '@/src/shared/stores/gamificationStore';
-import { useGamificationSync } from '@/src/features/gamification/hooks/useGamificationSync';
+import { useGamificationPersist } from '@/src/features/gamification/hooks/useGamificationSync';
 import { CoinPopup, type CoinPopupRef } from '@/src/features/gamification/components/CoinPopup';
 import { AyahCard } from '@/src/features/reader/components/AyahCard';
 import { SurahPicker } from '@/src/features/reader/components/SurahPicker';
@@ -23,6 +23,7 @@ import { ContextSheet } from '@/src/features/reader/components/ContextSheet';
 import { useContextTafsir } from '@/src/features/reader/hooks/useContextTafsir';
 import { FadeInView } from '@/src/shared/components/FadeInView';
 import { colors, fonts, spacing, STATUS_BAR_OFFSET } from '@/src/shared/lib/theme';
+import { localDateStr } from '@/src/shared/lib/date';
 import type { Ayah, WordInAyah } from '@/src/types/quran';
 
 export default function ReaderScreen() {
@@ -38,7 +39,8 @@ export default function ReaderScreen() {
   const coinPopupRef = useRef<CoinPopupRef | null>(null);
   const [selectedAyah, setSelectedAyah] = useState<Ayah | null>(null);
   const contextTafsir = useContextTafsir();
-  const readAyahIds = useRef(new Set<number>());
+  const readAyahIds = useRef(new Set<number>()); // ayahs already counted on readDate
+  const readDate = useRef(localDateStr());
   const { db } = useDatabaseContext();
 
   // Navigate to surah from route params (e.g. from Profile)
@@ -71,7 +73,7 @@ export default function ReaderScreen() {
         }
 
         // 2. Load today's already-read ayah IDs to prevent double-counting
-        const today = new Date().toISOString().split('T')[0];
+        const today = localDateStr();
         const rows = await db.getAllAsync<{ ayah_id: number }>(
           'SELECT ayah_id FROM reading_history WHERE read_date = ?',
           [today]
@@ -107,7 +109,7 @@ export default function ReaderScreen() {
     }
     // If idx === -1, ayahs for the correct surah haven't loaded yet — wait
   }, [initialLoaded, resumeAyahId, ayahs]);
-  const { recordAyahRead: recordToHistory, flush: flushHistory } = useReadingProgress();
+  const { recordAyahRead: recordToHistory } = useReadingProgress();
   const audio = useAudioPlayer(ayahs);
   const { bookmarkedIds, isBookmarked, toggleBookmark } = useBookmarks();
   const vocab = useVocabulary();
@@ -124,10 +126,15 @@ export default function ReaderScreen() {
   const completeDailyGoal = useGamificationStore((s) => s.completeDailyGoal);
   const dailyProgress = useGamificationStore((s) => s.dailyProgress);
   const dailyGoalAyahs = useGamificationStore((s) => s.dailyGoalAyahs);
-  const { persistState } = useGamificationSync();
+  const persistState = useGamificationPersist();
 
   // Track viewed ayahs via viewability
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    const today = localDateStr();
+    if (readDate.current !== today) {
+      readDate.current = today;
+      readAyahIds.current.clear();
+    }
     for (const token of viewableItems) {
       const ayah = token.item as Ayah;
       if (ayah && !readAyahIds.current.has(ayah.id)) {
@@ -140,8 +147,8 @@ export default function ReaderScreen() {
         if (newCount >= dailyGoalAyahs && !useGamificationStore.getState().dailyProgress.goalCompleted) {
           completeDailyGoal();
           coinPopupRef.current?.show(COIN_REWARDS.DAILY_GOAL_COMPLETE, 'দৈনিক লক্ষ্য!');
-          persistState();
         }
+        persistState();
       }
     }
   }, [markAyahRead, completeDailyGoal, dailyGoalAyahs, persistState, recordToHistory]);
@@ -208,12 +215,11 @@ export default function ReaderScreen() {
   // Stop audio on surah change
   const handleSurahSelect = useCallback((id: number) => {
     audio.stop();
-    flushHistory();
     setCurrentSurahId(id);
     setPickerVisible(false);
     setResumeAyahId(null);
     flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [flushHistory, audio]);
+  }, [audio]);
 
   const goToPrev = useCallback(() => {
     if (currentSurahId > 1) {
