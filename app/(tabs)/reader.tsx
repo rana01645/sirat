@@ -9,6 +9,7 @@ import { useAudioPlayer, ARABIC_RECITERS, type AudioMode, type ReciterId } from 
 import { useBookmarks } from '@/src/features/reader/hooks/useBookmarks';
 import { useDatabaseContext } from '@/src/shared/providers/DatabaseProvider';
 import { useVocabulary } from '@/src/features/vocabulary/hooks/useVocabulary';
+import { loadKnownWords, type KnownWords } from '@/src/features/vocabulary/lib/known-words';
 import { useSurahWords } from '@/src/features/vocabulary/hooks/useSurahWords';
 import { useWordAudio } from '@/src/features/vocabulary/hooks/useWordAudio';
 import { WordDetailSheet } from '@/src/features/vocabulary/components/WordDetailSheet';
@@ -116,6 +117,10 @@ export default function ReaderScreen() {
   const audio = useAudioPlayer(ayahs);
   const { bookmarkedIds, isBookmarked, toggleBookmark } = useBookmarks();
   const vocab = useVocabulary();
+  const [knownWords, setKnownWords] = useState<KnownWords>(new Set());
+  useEffect(() => {
+    loadKnownWords(db).then(setKnownWords).catch((err) => console.error('[Reader] known words error:', err));
+  }, [db, vocab.learnedIds]);
   const { wordsMap } = useSurahWords(currentSurahId);
   const wordAudio = useWordAudio(db);
   const wordDetailSheetRef = useRef<BottomSheetModalRef>(null);
@@ -280,6 +285,7 @@ export default function ReaderScreen() {
         hasTafsir={tafsirs.has(verseKey)}
         isBookmarked={isBookmarked(item.id)}
         wordsForAyah={wordsMap.get(item.id)}
+        knownWords={knownWords}
         onTafsirPress={handleTafsirPress}
         onContextPress={handleContextPress}
         onNotesPress={handleNotesPress}
@@ -293,7 +299,7 @@ export default function ReaderScreen() {
         audioMode={audio.audioMode}
       />
     );
-  }, [tafsirs, bookmarkedIds, isBookmarked, wordsMap, handleTafsirPress, handleContextPress, handleNotesPress, handleBookmarkPress, handleWordPress, handleAudioPress, handleAudioLongPress, audio.playbackState, audio.currentAyahId, audio.audioProgress, audio.audioMode]);
+  }, [tafsirs, bookmarkedIds, isBookmarked, wordsMap, knownWords, handleTafsirPress, handleContextPress, handleNotesPress, handleBookmarkPress, handleWordPress, handleAudioPress, handleAudioLongPress, audio.playbackState, audio.currentAyahId, audio.audioProgress, audio.audioMode]);
 
   if (isLoading) {
     return (

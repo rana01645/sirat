@@ -8,7 +8,10 @@ import React, { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Ayah, WordInAyah } from '@/src/types/quran';
+import { useShareAyah } from '@/src/features/share/useShareAyah';
 import { bnNumber } from '@/src/shared/lib/bengali';
+import { KnownText } from '@/src/features/vocabulary/components/KnownText';
+import { countKnown, type KnownWords } from '@/src/features/vocabulary/lib/known-words';
 import { colors, fonts } from '@/src/shared/lib/theme';
 import type { PlaybackState, AudioMode } from '@/src/features/reader/hooks/useAudioPlayer';
 
@@ -17,6 +20,7 @@ interface AyahCardProps {
   hasTafsir?: boolean;
   isBookmarked?: boolean;
   wordsForAyah?: WordInAyah[];
+  knownWords: KnownWords;
   onTafsirPress?: (ayah: Ayah) => void;
   onContextPress?: (ayah: Ayah) => void;
   onNotesPress?: (ayah: Ayah) => void;
@@ -37,6 +41,7 @@ function AyahCardInner({
   hasTafsir,
   isBookmarked = false,
   wordsForAyah,
+  knownWords,
   onTafsirPress,
   onContextPress,
   onNotesPress,
@@ -53,6 +58,9 @@ function AyahCardInner({
 }: AyahCardProps) {
   const showAudioActive = isCurrentAudio && (audioState === 'playing' || audioState === 'loading' || audioState === 'paused');
   const isPlaying = isCurrentAudio && audioState === 'playing';
+  const { label: shareLabel, share } = useShareAyah();
+  const wordCount = wordsForAyah?.length ?? 0;
+  const knownCount = useMemo(() => countKnown(wordsForAyah ?? [], knownWords), [wordsForAyah, knownWords]);
 
   // Word-based split for karaoke highlight
   // Arabic: char-based works well (RTL combining marks render correctly)
@@ -128,24 +136,13 @@ function AyahCardInner({
 
       {/* Arabic Text — tappable words when vocabulary data available, karaoke during audio */}
       {wordsForAyah && wordsForAyah.length > 0 && onWordPress && !isPlaying ? (
-        <Text
-          style={[
-            styles.arabicText,
-            { fontSize: arabicFontSize, lineHeight: arabicFontSize * 2.4 },
-          ]}
-        >
-          {wordsForAyah.map((word, idx) => (
-            <React.Fragment key={`${word.position}-${idx}`}>
-              <Text
-                onPress={() => onWordPress(word, ayah)}
-                style={styles.tappableWord}
-              >
-                {word.arabic}
-              </Text>
-              {idx < wordsForAyah.length - 1 ? ' ' : ''}
-            </React.Fragment>
-          ))}
-        </Text>
+        <KnownText
+          words={wordsForAyah}
+          known={knownWords}
+          style={[styles.arabicText, { fontSize: arabicFontSize, lineHeight: arabicFontSize * 2.4 }]}
+          wordStyle={styles.tappableWord}
+          onWordPress={(word) => onWordPress(word, ayah)}
+        />
       ) : (
         <Text
           style={[
@@ -165,6 +162,14 @@ function AyahCardInner({
           ) : (
             ayah.text_uthmani
           )}
+        </Text>
+      )}
+
+      {knownCount > 0 && (
+        <Text style={styles.knownNote}>
+          {knownCount === wordCount
+            ? 'মাশাআল্লাহ, সব শব্দই আপনার চেনা!'
+            : `${bnNumber(wordCount)}টি শব্দের ${bnNumber(knownCount)}টি আপনার চেনা`}
         </Text>
       )}
 
@@ -221,6 +226,15 @@ function AyahCardInner({
             <Text style={styles.actionBtnTextNotes}>নোট</Text>
           </Pressable>
         )}
+        <Pressable
+          onPress={() => share(ayah)}
+          style={styles.actionBtn}
+          accessibilityRole="button"
+          accessibilityLabel={shareLabel}
+        >
+          <Ionicons name="share-social-outline" size={16} color={colors.sakina[700]} />
+          <Text style={styles.actionBtnText}>{shareLabel}</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -236,6 +250,8 @@ export const AyahCard = React.memo(AyahCardInner, (prev, next) => {
   // Otherwise skip re-render if ayah and static props are the same
   return (
     prev.ayah.id === next.ayah.id &&
+    prev.wordsForAyah === next.wordsForAyah &&
+    prev.knownWords === next.knownWords &&
     prev.hasTafsir === next.hasTafsir &&
     prev.isBookmarked === next.isBookmarked &&
     prev.audioState === next.audioState &&
@@ -299,6 +315,15 @@ const styles = StyleSheet.create({
     color: colors.midnight[800],
     marginBottom: 28,
     fontFamily: fonts.arabic,
+  },
+  knownNote: {
+    fontSize: 14,
+    lineHeight: 22,
+    fontFamily: fonts.bengaliMedium,
+    color: colors.sakina[600],
+    textAlign: 'center',
+    marginTop: -14,
+    marginBottom: 14,
   },
   divider: {
     height: StyleSheet.hairlineWidth,

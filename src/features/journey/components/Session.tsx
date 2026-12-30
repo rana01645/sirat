@@ -1,4 +1,4 @@
-// Walks the learner through a list of steps: new words, questions and whole ayahs.
+// Walks the learner through a list of steps: narration, new words, questions and whole ayahs.
 // A wrong answer is never punished; the question simply comes back a little later.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -6,10 +6,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { FadeInView } from '@/src/shared/components/FadeInView';
 import { colors, fonts, STATUS_BAR_OFFSET } from '@/src/shared/lib/theme';
-import { bnNumber } from '@/src/shared/lib/bengali';
-import { AYAHS, WORDS } from '../lib/journey';
-import { ayahOf, type AskStep, type Step } from '../lib/questions';
-import { usePlayWords } from '../hooks/usePlayWords';
+import { bnNumber, surahName } from '@/src/shared/lib/bengali';
+import { AYAHS, WORDS, isQuran } from '../lib/journey';
+import { ayahOf, canHear, type AskStep, type Step } from '../lib/questions';
+import { useHasDeviceVoice } from '../lib/device-voice';
+import { useRecitation, type Recitation } from '../hooks/useRecitation';
 import { AyahWords } from './AyahWords';
 
 const RETRY_AFTER_STEPS = 3;
@@ -28,17 +29,19 @@ export function Session({ steps: initialSteps, onClose, onFinish }: SessionProps
   const [missed, setMissed] = useState<ReadonlySet<string>>(new Set());
   const finished = useRef(false);
   const shownAt = useRef(Date.now());
-  const play = usePlayWords();
+  const recitation = useRecitation();
+  const { playWords, playAyah, stop } = recitation;
   const step = steps[index];
 
   useEffect(() => {
-    if (step.kind === 'teach') play(WORDS[step.ref].refs);
-  }, [step, play]);
+    if (step.kind === 'teach') playWords([step.ref]);
+    if (step.kind === 'verse') playAyah(step.ayah);
+  }, [step, playWords, playAyah]);
 
   const pick = useCallback((option: string) => {
     if (picked || step.kind !== 'ask') return;
     setPicked(option);
-    play(WORDS[step.ref].refs);
+    playWords([step.ref]);
     if (option === step.ref) return;
 
     setMissed((prev) => new Set(prev).add(step.ref));
@@ -48,10 +51,11 @@ export function Session({ steps: initialSteps, onClose, onFinish }: SessionProps
       const at = Math.min(index + 1 + RETRY_AFTER_STEPS, end);
       return [...prev.slice(0, at), step, ...prev.slice(at)];
     });
-  }, [picked, step, play, index]);
+  }, [picked, step, playWords, index]);
 
   const next = useCallback(() => {
     if (Date.now() - shownAt.current < DOUBLE_TAP_MS) return; // would skip a card unseen
+    stop();
     if (index + 1 < steps.length) {
       setPicked(null);
       setIndex(index + 1);
@@ -60,7 +64,7 @@ export function Session({ steps: initialSteps, onClose, onFinish }: SessionProps
       finished.current = true; // a double tap must not count twice
       onFinish(missed);
     }
-  }, [index, steps.length, onFinish, missed]);
+  }, [index, steps.length, onFinish, missed, stop]);
 
   const waiting = step.kind === 'ask' && !picked;
   const isRight = step.kind === 'ask' && picked === step.ref;
@@ -78,9 +82,11 @@ export function Session({ steps: initialSteps, onClose, onFinish }: SessionProps
 
       <ScrollView contentContainerStyle={styles.content}>
         <FadeInView key={index} slideUp>
-          {step.kind === 'teach' && <Teach wordRef={step.ref} play={play} />}
-          {step.kind === 'ask' && <Ask step={step} picked={picked} onPick={pick} />}
-          {step.kind === 'ayah' && <WholeAyah ayah={step.ayah} play={play} />}
+          {step.kind === 'teach' && <Teach wordRef={step.ref} recitation={recitation} />}
+          {step.kind === 'ask' && <Ask step={step} picked={picked} onPick={pick} recitation={recitation} />}
+          {step.kind === 'ayah' && <WholeAyah ayah={step.ayah} recitation={recitation} />}
+          {step.kind === 'tell' && <Text style={styles.story}>{step.text}</Text>}
+          {step.kind === 'verse' && <Verse ayah={step.ayah} recitation={recitation} />}
         </FadeInView>
       </ScrollView>
 
@@ -122,9 +128,7 @@ export function Session({ steps: initialSteps, onClose, onFinish }: SessionProps
   );
 }
 
-type Play = (refs: readonly string[]) => void;
-
-function Teach({ wordRef, play }: { wordRef: string; play: Play }) {
+function Teach({ wordRef, recitation }: { wordRef: string; recitation: Recitation }) {
   const word = WORDS[wordRef];
   return (
     <View>
@@ -132,23 +136,40 @@ function Teach({ wordRef, play }: { wordRef: string; play: Play }) {
       <View style={styles.card}>
         <Text style={styles.bigArabic}>{word.ar}</Text>
         <Text style={styles.bigMeaning}>{word.bn}</Text>
-        <ListenButton onPress={() => play(word.refs)} />
+        <ListenButton byDevice={!canHear(wordRef)} onPress={() => recitation.playWords([wordRef])} />
       </View>
-      <Text style={styles.hint}>আয়াতে শব্দটি যেখানে আছে</Text>
+      <Text style={styles.hint}>শব্দটি যেখানে আছে</Text>
       <AyahWords ayah={ayahOf(wordRef)} highlight={wordRef} />
     </View>
   );
 }
 
-function Ask({ step, picked, onPick }: { step: AskStep; picked: string | null; onPick: (ref: string) => void }) {
-  const fromArabic = step.show === 'ar';
+const QUESTIONS = {
+  ar: 'শব্দটির অর্থ কী?',
+  bn: 'কোন শব্দটির অর্থ এটি?',
+  sound: 'শুনুন, শব্দটির অর্থ কী?',
+  recitation: 'আয়াতটিতে কোন শব্দ শুনলেন?',
+};
+
+interface AskProps {
+  step: AskStep;
+  picked: string | null;
+  onPick: (ref: string) => void;
+  recitation: Recitation;
+}
+
+function Ask({ step, picked, onPick, recitation }: AskProps) {
+  const { show, ref } = step;
+  const answerInBengali = show === 'ar' || show === 'sound';
   return (
     <View>
-      <Text style={styles.label}>{fromArabic ? 'শব্দটির অর্থ কী?' : 'কোন শব্দটির অর্থ এটি?'}</Text>
+      <Text style={styles.label}>{QUESTIONS[show]}</Text>
       <View style={styles.card}>
-        <Text style={fromArabic ? styles.bigArabic : styles.bigMeaning}>
-          {fromArabic ? WORDS[step.ref].ar : WORDS[step.ref].bn}
-        </Text>
+        {show === 'ar' && <Text style={styles.bigArabic}>{WORDS[ref].ar}</Text>}
+        {show === 'bn' && <Text style={styles.bigMeaning}>{WORDS[ref].bn}</Text>}
+        {(show === 'sound' || show === 'recitation') && (
+          <Heard step={step} answered={picked !== null} recitation={recitation} />
+        )}
       </View>
       <View style={styles.options}>
         {step.options.map((option) => {
@@ -168,8 +189,8 @@ function Ask({ step, picked, onPick }: { step: AskStep; picked: string | null; o
               disabled={picked !== null}
               accessibilityRole="button"
             >
-              <Text style={fromArabic ? styles.optionBengali : styles.optionArabic}>
-                {fromArabic ? WORDS[option].bn : WORDS[option].ar}
+              <Text style={answerInBengali ? styles.optionBengali : styles.optionArabic}>
+                {answerInBengali ? WORDS[option].bn : WORDS[option].ar}
               </Text>
               {isRight && <Ionicons name="checkmark-circle" size={22} color={colors.sakina[600]} />}
             </Pressable>
@@ -180,26 +201,85 @@ function Ask({ step, picked, onPick }: { step: AskStep; picked: string | null; o
   );
 }
 
-function WholeAyah({ ayah, play }: { ayah: string; play: Play }) {
-  const { words, bn } = AYAHS[ayah];
+/** A question to hear. Without sound it shows the text, so nobody gets stuck. */
+function Heard({ step, answered, recitation }: { step: AskStep; answered: boolean; recitation: Recitation }) {
+  const { ref, show } = step;
+  const [silent, setSilent] = useState(false);
+  const whole = show === 'recitation';
+
+  const listen = useCallback(async () => {
+    const heard = await (whole ? recitation.playAyah(ayahOf(ref)) : recitation.playWords([ref]));
+    setSilent(!heard);
+  }, [whole, ref, recitation]);
+
+  useEffect(() => {
+    listen();
+  }, [listen]);
+
+  return (
+    <>
+      <Pressable
+        style={({ pressed }) => [styles.bigListen, pressed && styles.pressed]}
+        onPress={listen}
+        accessibilityRole="button"
+        accessibilityLabel="আবার শুনুন"
+      >
+        <Ionicons name="volume-high" size={44} color={colors.white} />
+      </Pressable>
+      {silent && !answered && <Text style={styles.hint}>শব্দ শোনা যাচ্ছে না? লেখা দেখে উত্তর দিন।</Text>}
+      {(silent || answered) &&
+        (whole ? <AyahWords ayah={ayahOf(ref)} highlight={answered ? ref : undefined} /> : <Text style={styles.bigArabic}>{WORDS[ref].ar}</Text>)}
+    </>
+  );
+}
+
+function Verse({ ayah, recitation }: { ayah: string; recitation: Recitation }) {
+  const { words, bn, label } = AYAHS[ayah];
+  const [surah, verse] = ayah.split(':').map(Number);
   return (
     <View>
-      <Text style={styles.label}>এবার পুরো আয়াত — {bnNumber(Number(ayah.split(':')[1]))}</Text>
+      <Text style={styles.label}>{label ? `পুরোটা দেখে নিন: ${label}` : 'পুরো আয়াতটি শুনুন'}</Text>
       <View style={styles.card}>
-        <AyahWords ayah={ayah} showMeanings onWordPress={(ref) => play(WORDS[ref].refs)} />
-        <ListenButton onPress={() => play(words.flatMap((ref) => WORDS[ref].refs))} />
+        <Text style={styles.verse}>{words.map((ref) => WORDS[ref].ar).join(' ')}</Text>
+        <ListenButton byDevice={!!label} onPress={() => recitation.playAyah(ayah)} />
+      </View>
+      <Text style={styles.translation}>{bn}</Text>
+      {!label && (
+        <Text style={[styles.hint, styles.source]}>সূরা {surahName(surah)}, আয়াত {bnNumber(verse)}</Text>
+      )}
+    </View>
+  );
+}
+
+function WholeAyah({ ayah, recitation }: { ayah: string; recitation: Recitation }) {
+  const { words, bn, label } = AYAHS[ayah];
+  return (
+    <View>
+      <Text style={styles.label}>{label ? `এবার পুরোটা: ${label}` : `এবার পুরো আয়াত — ${bnNumber(ayah.split(':')[1])}`}</Text>
+      <View style={styles.card}>
+        <AyahWords ayah={ayah} showMeanings onWordPress={(ref) => recitation.playWords([ref])} />
+        <ListenButton
+          byDevice={!isQuran(ayah)}
+          onPress={() => (isQuran(ayah) ? recitation.playWords(words) : recitation.playAyah(ayah))}
+        />
       </View>
       <Text style={styles.translation}>{bn}</Text>
     </View>
   );
 }
 
-function ListenButton({ onPress }: { onPress: () => void }) {
+/** `byDevice`: there is no recitation, so the device reads it, if it has an Arabic voice. */
+function ListenButton({ onPress, byDevice = false }: { onPress: () => void; byDevice?: boolean }) {
+  const hasDeviceVoice = useHasDeviceVoice();
+  if (byDevice && !hasDeviceVoice) return null;
   return (
-    <Pressable style={styles.listen} onPress={onPress} accessibilityRole="button">
-      <Ionicons name="volume-medium-outline" size={20} color={colors.sakina[700]} />
-      <Text style={styles.listenText}>শুনুন</Text>
-    </Pressable>
+    <>
+      <Pressable style={styles.listen} onPress={onPress} accessibilityRole="button" accessibilityLabel="শুনুন">
+        <Ionicons name="volume-medium-outline" size={20} color={colors.sakina[700]} />
+        <Text style={styles.listenText}>শুনুন</Text>
+      </Pressable>
+      {byDevice && <Text style={[styles.hint, styles.source]}>যন্ত্রের কণ্ঠ, ক্বারীর তেলাওয়াত নয়</Text>}
+    </>
   );
 }
 
@@ -260,6 +340,25 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bengali,
     color: colors.midnight[600],
     textAlign: 'center',
+  },
+  story: { fontSize: 22, lineHeight: 38, fontFamily: fonts.bengaliMedium, color: colors.midnight[700], textAlign: 'center' },
+  verse: {
+    fontSize: 28,
+    lineHeight: 60,
+    fontFamily: fonts.arabic,
+    color: colors.midnight[800],
+    textAlign: 'center',
+    writingDirection: 'rtl',
+  },
+  source: { marginTop: 10 },
+  bigListen: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.sakina[600],
+    marginVertical: 8,
   },
   listen: {
     flexDirection: 'row',

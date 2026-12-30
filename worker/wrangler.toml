@@ -1,0 +1,17 @@
+name = "sirat-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# Uncomment once the database exists and you are ready to put it on the live site:
+# routes = [{ pattern = "sirat.bd/api/*", zone_name = "sirat.bd" }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sirat"
+database_id = "00000000-0000-0000-0000-000000000000" # from `npx wrangler d1 create sirat`
+
+# Stops somebody guessing family codes or creating families in bulk
+[[ratelimits]]
+name = "JOIN_LIMIT"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }

@@ -22,7 +22,8 @@ export interface JourneyProgress {
   completed: ReadonlySet<string>;
   /** Words due today, longest overdue first, limited to one session. */
   due: ReviewRow[];
-  learnedCount: number;
+  learned: readonly string[]; // refs of every word learned
+  lastLessonId?: string;
 }
 
 export function useJourney() {
@@ -34,16 +35,17 @@ export function useJourney() {
   const [progress, setProgress] = useState<JourneyProgress | null>(null);
 
   const reload = useCallback(async () => {
-    const lessons = await db.getAllAsync<{ lesson_id: string }>('SELECT lesson_id FROM completed_lessons');
+    const lessons = await db.getAllAsync<{ lesson_id: string }>('SELECT lesson_id FROM completed_lessons ORDER BY completed_at, rowid');
     const due = await db.getAllAsync<ReviewRow>(
       'SELECT word_ref, stage FROM word_reviews WHERE due_date <= ? ORDER BY due_date, stage',
       localDateStr()
     );
-    const learned = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM word_reviews');
+    const learned = await db.getAllAsync<{ word_ref: string }>('SELECT word_ref FROM word_reviews');
     setProgress({
       completed: new Set(lessons.map((l) => l.lesson_id)),
       due: due.filter((r) => WORDS[r.word_ref]).slice(0, MAX_REVIEW_WORDS),
-      learnedCount: learned?.count ?? 0,
+      learned: learned.map((r) => r.word_ref).filter((ref) => WORDS[ref]),
+      lastLessonId: lessons.at(-1)?.lesson_id,
     });
   }, [db]);
 
@@ -98,5 +100,8 @@ export function useJourney() {
     return reward(COIN_REWARDS.REVIEW_COMPLETE, 'review');
   }, [db, reward]);
 
-  return { progress, completeLesson, completeReview };
+  /** Extra practice earns nothing itself, so that it stays practice, but keeps the streak. */
+  const completePractice = useCallback(() => reward(0, 'practice'), [reward]);
+
+  return { progress, completeLesson, completeReview, completePractice };
 }

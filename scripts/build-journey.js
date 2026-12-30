@@ -6,11 +6,15 @@
  * specific to each verse. Our own `words` table keeps one meaning per spelling, which is
  * wrong for many verses (e.g. أَحَدٌ in 112:1 means "the One", not "anyone").
  *
+ * Three tracks: short surahs (split into lessons here), and the prayer texts and stories
+ * written by hand in journey-content.js.
+ *
  * Usage: node scripts/build-journey.js
  */
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { PRAYER, PRAYER_UNITS, STORIES } = require('./journey-content');
 
 const ROOT = path.join(__dirname, '..');
 const SOURCE_DB = path.join(ROOT, '..', 'quran-wbw-android', 'app', 'src', 'main', 'assets', 'databases', 'wordbyword.db');
@@ -20,7 +24,7 @@ const NEW_WORDS_PER_LESSON = 4; // a lesson ends at the first ayah that reaches 
 const MAX_NEW_WORDS = 7; // unless the next ayah would push it past this
 
 const UNITS = [
-  { surahId: 1, name: 'আল-ফাতিহা', hook: 'নামাজের প্রতি রাকাতে যা বলেন' },
+  { surahId: 1, name: 'আল-ফাতিহা', hook: 'নামাযের প্রতি রাকাতে যা বলেন' },
   { surahId: 112, name: 'আল-ইখলাস', hook: 'চার আয়াতে আল্লাহর পরিচয়' },
   { surahId: 113, name: 'আল-ফালাক', hook: 'সব অনিষ্ট থেকে আশ্রয় চাওয়া' },
   { surahId: 114, name: 'আন-নাস', hook: 'কুমন্ত্রণা থেকে আশ্রয় চাওয়া' },
@@ -141,11 +145,97 @@ const units = UNITS.map((unit) => {
     } else lessons.push(current);
   }
   return {
-    ...unit,
+    id: String(unit.surahId),
+    title: `সূরা ${unit.name}`,
+    hook: unit.hook,
     nameArabic: surahs.get(unit.surahId).name_arabic,
     lessons: lessons.map((lesson, i) => ({ id: `${unit.surahId}-${i + 1}`, ...lesson })),
   };
 });
 
-fs.writeFileSync(OUT, JSON.stringify({ units, ayahs, words }, null, 1) + '\n');
-for (const u of units) console.log(u.name, u.lessons.map((l) => `${l.id}[${l.ayahs.length} ayahs, ${l.words.length} words]`).join(' '));
+// ── What we say in prayer ──
+
+// Everyday spelling → the spelling in the Quran, close enough to find the same word there
+const loose = (arabic) =>
+  arabic
+    .replace(/آ/g, 'ءَ')
+    .replace(/[\u0640\u0653\u0670\u06D6-\u06ED\u0652اٱ]/g, '')
+    .replace(/[إأ]/g, 'ء')
+    .replace(/ى/g, 'ي')
+    .replace(/([\u064B-\u0650])\u0651/g, '\u0651$1') // the marks come in either order
+    .replace(/^(.)\u0651/, '$1');
+// Written differently in the Quran, pronounced the same
+const SAME_SOUND = { 'وَرَحْمَةُ': 'وَرَحْمَتُ' };
+const byLoose = new Map();
+for (const form of query(QURAN_DB, 'SELECT id, arabic FROM words ORDER BY frequency DESC')) {
+  if (!byLoose.has(loose(form.arabic))) byLoose.set(loose(form.arabic), form);
+}
+const firstPlace = (wordId) => {
+  const [place] = query(QURAN_DB, `SELECT a.surah_id s, a.verse_number v, wo.position p FROM word_occurrences wo
+    JOIN ayahs a ON a.id = wo.ayah_id WHERE wo.word_id = ${wordId} ORDER BY wo.ayah_id LIMIT 1`);
+  return `${place.s}:${place.v}:${place.p}`;
+};
+
+const taughtInPrayer = new Map(); // passage → refs to teach
+for (const [name, { label, bn, words: list }] of Object.entries(PRAYER)) {
+  const key = `salah:${name}`;
+  const refs = list.map(([marked, meaning], i) => {
+    const ref = `${key}:${i + 1}`;
+    const ar = marked.replace('*', '');
+    const found = ar.split(' ').map((part) => byLoose.get(loose(SAME_SOUND[part] ?? part)));
+    // Recitation is borrowed from the Quran, so only when every part of it is there
+    const recited = found.every(Boolean) ? found.map((form) => firstPlace(form.id)) : [];
+    words[ref] = { ar, bn: meaning, refs: recited, wordIds: found.filter(Boolean).map((form) => form.id) };
+    console.log(ref, ar, '→', found.map((form) => form?.arabic ?? '—').join(' '));
+    return ref;
+  });
+  ayahs[key] = { bn, label, words: refs };
+  taughtInPrayer.set(key, refs.filter((_, i) => !list[i][0].startsWith('*')));
+}
+const prayerUnits = PRAYER_UNITS.map((unit) => ({
+  ...unit,
+  lessons: unit.lessons.map((names, i) => {
+    const keys = names.map((name) => `salah:${name}`);
+    return { id: `${unit.id}-${i + 1}`, ayahs: keys, words: keys.flatMap((key) => taughtInPrayer.get(key)) };
+  }),
+}));
+
+// ── Stories ──
+
+const addStoryAyah = (key) => {
+  const [surah, verse] = key.split(':');
+  const [ayah] = query(QURAN_DB, `SELECT text_bengali FROM ayahs WHERE surah_id = ${surah} AND verse_number = ${verse}`);
+  const rows = query(SOURCE_DB, `SELECT * FROM bywords WHERE surah_id = ${surah} AND verse_id = ${verse} ORDER BY words_id`);
+  const refs = rows.map((r) => {
+    const ref = `${key}:${r.words_id}`;
+    // Only the words that are taught get a (checked) meaning, below
+    words[ref] = { ar: r.words_ar, bn: '', refs: [ref], wordIds: [forms.get(r.words_ar).id] };
+    return ref;
+  });
+  ayahs[key] = { bn: ayah.text_bengali, words: refs };
+};
+const storyUnits = STORIES.map(({ parts, ...unit }) => ({
+  ...unit,
+  lessons: parts.map(({ words: list, ...part }, i) => {
+    const keys = part.steps.filter((step) => /^\d+:\d+$/.test(step));
+    for (const key of keys) if (!ayahs[key]) addStoryAyah(key);
+    for (const [ref, meaning] of list) {
+      if (!keys.includes(ref.slice(0, ref.lastIndexOf(':')))) throw new Error(`${ref} is not in this part`);
+      if (!words[ref]) throw new Error(`Unknown word ${ref}`);
+      words[ref].bn = meaning;
+      console.log(ref, words[ref].ar, meaning);
+    }
+    return { id: `${unit.id}-${i + 1}`, title: part.title, ayahs: keys, words: list.map(([ref]) => ref), story: part.steps, ending: part.ending };
+  }),
+}));
+
+const tracks = [
+  { id: 'surah', title: 'ছোট সূরা', hook: 'নামাযে যে সূরাগুলো পড়েন, শব্দে শব্দে', sequential: true, units },
+  { id: 'salah', title: 'নামাযে যা বলি', hook: 'তাকবীর থেকে সালাম পর্যন্ত প্রতিটি কথার অর্থ', sequential: true, units: prayerUnits },
+  { id: 'story', title: 'নবীদের গল্প', hook: 'কুরআনের আয়াতে আয়াতে, পর্বে পর্বে', sequential: false, units: storyUnits },
+];
+
+fs.writeFileSync(OUT, JSON.stringify({ tracks, ayahs, words }, null, 1) + '\n');
+for (const { units: all } of tracks) {
+  for (const u of all) console.log(u.title, u.lessons.map((l) => `${l.id}[${l.ayahs.length} ayahs, ${l.words.length} words]`).join(' '));
+}

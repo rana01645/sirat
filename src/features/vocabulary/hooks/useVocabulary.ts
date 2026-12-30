@@ -1,6 +1,7 @@
 // useVocabulary — browse, search, and track learned Quranic vocabulary words.
 
 import { useState, useEffect, useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { useDatabaseContext } from '@/src/shared/providers/DatabaseProvider';
 import { useUserStore } from '@/src/shared/stores/userStore';
 import type { Word, AyahWithSurah } from '@/src/types/quran';
@@ -110,10 +111,17 @@ export function useVocabulary() {
   // Reload on mount and after cloud sync
   useEffect(() => {
     loadWords({ limit: 800 });
-    loadLearnedIds();
-    loadStats();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, syncVersion]);
+
+  // Lessons teach words too, so look again whenever the screen is opened
+  useFocusEffect(
+    useCallback(() => {
+      loadLearnedIds();
+      loadStats();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loadLearnedIds, loadStats, syncVersion])
+  );
 
   const markLearned = useCallback(async (wordId: number) => {
     try {

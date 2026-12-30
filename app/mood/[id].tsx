@@ -8,6 +8,7 @@ import { EMOTIONS, type Emotion } from '@/src/features/discovery/constants/emoti
 import { useMoodAyahs } from '@/src/features/discovery/hooks/useMoodAyahs';
 import { useAudioPlayer } from '@/src/features/reader/hooks/useAudioPlayer';
 import { useBookmarks } from '@/src/features/reader/hooks/useBookmarks';
+import { useShareAyah } from '@/src/features/share/useShareAyah';
 import { FadeInView } from '@/src/shared/components/FadeInView';
 import { bnNumber, surahName } from '@/src/shared/lib/bengali';
 import { colors, fonts, STATUS_BAR_OFFSET } from '@/src/shared/lib/theme';
@@ -33,6 +34,7 @@ function MoodScreen({ mood }: { mood: Emotion }) {
   const scrollRef = useRef<ScrollView>(null);
   const audio = useAudioPlayer(NO_AYAHS);
   const { isBookmarked, toggleBookmark } = useBookmarks();
+  const { label: shareLabel, share } = useShareAyah();
   const current = ayahs?.[index];
 
   useEffect(() => {
@@ -111,10 +113,11 @@ function MoodScreen({ mood }: { mood: Emotion }) {
                 />
                 <Action
                   icon={saved ? 'heart' : 'heart-outline'}
-                  label={saved ? 'প্রিয়তে আছে' : 'প্রিয়তে রাখুন'}
+                  label={saved ? 'প্রিয়তে আছে' : 'প্রিয়'}
                   onPress={() => toggleBookmark(current.ayah.id)}
                 />
-                <Action icon="book-outline" label="সূরায় পড়ুন" onPress={() => openInSurah(current.ayah)} />
+                <Action icon="book-outline" label="সূরায়" onPress={() => openInSurah(current.ayah)} />
+                <Action icon="share-social-outline" label={shareLabel} onPress={() => share(current.ayah)} />
               </View>
             </FadeInView>
           </ScrollView>

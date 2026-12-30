@@ -57,6 +57,7 @@ function RootLayoutNav() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="lesson/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="mood/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="family" options={{ headerShown: false }} />
           <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
         </Stack>
       </ThemeProvider>

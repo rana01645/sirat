@@ -12,7 +12,7 @@ import initSqlJs, { type Database as SqlJsDatabase, type SqlValue } from 'sql.js
 
 const IDB_NAME = 'sirat_sqljs';
 const IDB_STORE = 'databases';
-const SAVE_DELAY_MS = 300;
+const SAVE_DELAY_MS = 50;
 
 const ROW_GROUPS = {
   user: [
@@ -26,6 +26,7 @@ const ROW_GROUPS = {
     'completed_lessons',
     'word_reviews',
     'mood_ayahs_seen',
+    'family_membership',
   ],
   cache: ['context_cache'],
 } as const;
@@ -89,6 +90,7 @@ async function idbWrite(write: (store: IDBObjectStore) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = idb.transaction(IDB_STORE, 'readwrite');
     write(tx.objectStore(IDB_STORE));
+    tx.commit?.(); // don't wait for the callbacks: a page being closed never gets them
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);

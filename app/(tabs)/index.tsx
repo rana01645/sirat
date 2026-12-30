@@ -8,6 +8,8 @@ import { useGamificationStore } from '@/src/shared/stores/gamificationStore';
 import { useDailyBite } from '@/src/features/gamification/hooks/useDailyBite';
 import { StreakCard } from '@/src/features/gamification/components/StreakCard';
 import { RankBadge } from '@/src/features/gamification/components/RankBadge';
+import { useFamily } from '@/src/features/family/hooks/useFamily';
+import { FAMILY_ENABLED } from '@/src/features/family/lib/api';
 import { JourneyCard } from '@/src/features/journey/components/JourneyCard';
 import { bnNumber, surahName } from '@/src/shared/lib/bengali';
 import { colors, fonts, STATUS_BAR_OFFSET } from '@/src/shared/lib/theme';
@@ -57,9 +59,23 @@ export default function HomeScreen() {
         body="মনের অবস্থার সাথে মেলে এমন আয়াত"
         onPress={() => router.push('/discovery')}
       />
+      {FAMILY_ENABLED && <FamilyLink />}
 
       <RankBadge currentRank={currentRank} nextRank={nextRank} progress={progressToNextRank} />
     </ScrollView>
+  );
+}
+
+function FamilyLink() {
+  const router = useRouter();
+  const { family } = useFamily();
+  return (
+    <LinkRow
+      icon="people-outline"
+      title={family?.streak ? `পরিবার টানা ${bnNumber(family.streak)} দিন` : 'পরিবারের সঙ্গে শিখুন'}
+      body={family?.learnedToday.length ? `আজ শিখেছেন: ${family.learnedToday.join(', ')}` : 'একজন শিখলেই সবার বাতি জ্বলে থাকে'}
+      onPress={() => router.push('/family')}
+    />
   );
 }
 
@@ -76,6 +92,7 @@ function LinkRow({ icon, title, body, onPress }: LinkRowProps) {
       style={({ pressed }) => [styles.link, pressed && styles.pressed]}
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={`${title}. ${body}`}
     >
       <View style={styles.linkIcon}>
         <Ionicons name={icon} size={24} color={colors.sakina[700]} />

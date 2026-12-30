@@ -48,3 +48,6 @@ ios/
 android/
 __pycache__/
 *.pyc
+
+# Cloudflare Worker local state
+.wrangler/

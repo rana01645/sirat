@@ -43,6 +43,11 @@ const USER_TABLES_SQL = `
     due_date TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS family_membership (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    token TEXT NOT NULL,
+    sent_day TEXT -- the last day of learning the family knows about
+  );
   CREATE TABLE IF NOT EXISTS mood_ayahs_seen (
     verse_key TEXT PRIMARY KEY,
     seen_at INTEGER NOT NULL -- milliseconds, to order ayahs seen in one sitting

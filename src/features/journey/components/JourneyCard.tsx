@@ -13,7 +13,7 @@ export function JourneyCard() {
   const { progress } = useJourney();
   if (!progress) return <View style={[styles.card, styles.loading]} />;
 
-  const next = nextLesson(progress.completed);
+  const next = nextLesson(progress.completed, progress.lastLessonId);
   const unit = next && findLesson(next.id)?.unit;
   const hasReview = progress.due.length > 0;
 
@@ -44,9 +44,9 @@ export function JourneyCard() {
   const index = unit.lessons.indexOf(next);
   return (
     <Card
-      label={`পাঠ ${bnNumber(index + 1)} / ${bnNumber(unit.lessons.length)}`}
-      title={`সূরা ${unit.name}`}
-      body={unit.hook}
+      label={`${next.story ? 'পর্ব' : 'পাঠ'} ${bnNumber(index + 1)} / ${bnNumber(unit.lessons.length)}`}
+      title={unit.title}
+      body={next.title ?? unit.hook}
       arabic={unit.nameArabic}
       done={index / unit.lessons.length}
       button={progress.completed.size === 0 ? 'শেখা শুরু করুন' : 'শেখা চালিয়ে যান'}

@@ -60,6 +60,12 @@ function getSequentialAyahNumber(surahId: number, verseNumber: number): number {
   return SURAH_OFFSETS[surahId - 1] + verseNumber;
 }
 
+/** The recitation of a whole ayah by the default reciter. */
+export function getAyahAudioUrl(surahId: number, verseNumber: number): string {
+  const [reciter] = ARABIC_RECITERS;
+  return getArabicAudioUrl(reciter.id, reciter.bitrate, surahId, verseNumber);
+}
+
 function getArabicAudioUrl(edition: string, bitrate: number, surahId: number, verseNumber: number): string {
   const seqNum = getSequentialAyahNumber(surahId, verseNumber);
   return `https://cdn.islamic.network/quran/audio/${bitrate}/${edition}/${seqNum}.mp3`;

@@ -1,5 +1,5 @@
-// The learning journey: short surahs known from prayer, learned word by word.
-// Only one surah is open at a time, so the next step is always easy to see.
+// The learning journey: three tracks of short lessons. Only one unit is open at a time, so
+// the next step is always easy to see.
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -7,70 +7,126 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useJourney } from '@/src/features/journey/hooks/useJourney';
 import {
-  LESSONS, UNITS, WORDS, findLesson, nextLesson, type JourneyLesson, type JourneyUnit,
+  TRACKS, WORDS, findLesson, nextLesson, openLessons, trackLessons, type JourneyLesson, type JourneyUnit,
 } from '@/src/features/journey/lib/journey';
+import { canHear } from '@/src/features/journey/lib/questions';
 import { bnNumber } from '@/src/shared/lib/bengali';
 import { colors, fonts, STATUS_BAR_OFFSET } from '@/src/shared/lib/theme';
+
+const MIN_WORDS_TO_LISTEN = 4;
 
 type LessonState = 'done' | 'next' | 'locked';
 
 export default function JourneyScreen() {
   const router = useRouter();
   const { progress } = useJourney();
-  // undefined: the learner hasn't chosen, so the current surah is open
-  const [chosenId, setChosenId] = useState<number | null | undefined>(undefined);
+  // Until the learner chooses, show where they are
+  const [chosenTrackId, setChosenTrackId] = useState<string>();
+  const [chosenUnitId, setChosenUnitId] = useState<string | null>();
 
   if (!progress) return <View style={styles.screen} />;
 
-  const { completed, due, learnedCount } = progress;
-  const nextId = nextLesson(completed)?.id;
-  const currentId = nextId ? findLesson(nextId)!.unit.surahId : null;
-  const openId = chosenId === undefined ? currentId : chosenId;
-  const doneCount = LESSONS.filter((l) => completed.has(l.id)).length;
+  const { completed, due, learned, lastLessonId } = progress;
+  const suggested = nextLesson(completed, lastLessonId);
+  const current = suggested && findLesson(suggested.id);
+  const track = TRACKS.find((t) => t.id === chosenTrackId) ?? current?.track ?? TRACKS[0];
+  const lessons = trackLessons(track);
+  const doneCount = lessons.filter((l) => completed.has(l.id)).length;
+  const open = openLessons(track, completed);
+  const firstOpenUnit = track.units.find((u) => u.lessons.some((l) => open.has(l.id)));
+  const currentUnitId = (current?.track === track ? current.unit : firstOpenUnit)?.id;
+  const openUnitId = chosenUnitId === undefined ? currentUnitId : chosenUnitId;
   const stateOf = (lesson: JourneyLesson): LessonState =>
-    completed.has(lesson.id) ? 'done' : lesson.id === nextId ? 'next' : 'locked';
+    completed.has(lesson.id) ? 'done' : open.has(lesson.id) ? 'next' : 'locked';
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.title}>যাত্রা</Text>
-      <Text style={styles.subtitle}>নামাজে যা পড়েন, তার অর্থ শিখুন</Text>
+
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {TRACKS.map((t) => (
+          <Pressable
+            key={t.id}
+            style={[styles.tab, t === track && styles.tabChosen]}
+            onPress={() => {
+              setChosenTrackId(t.id);
+              setChosenUnitId(undefined);
+            }}
+            accessibilityRole="tab"
+            aria-selected={t === track}
+          >
+            <Text style={[styles.tabText, t === track && styles.tabTextChosen]}>{t.title}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={styles.subtitle}>{track.hook}</Text>
 
       <View style={styles.overall}>
         <View style={styles.track}>
-          <View style={[styles.fill, { width: `${(doneCount / LESSONS.length) * 100}%` }]} />
+          <View style={[styles.fill, { width: `${(doneCount / lessons.length) * 100}%` }]} />
         </View>
         <Text style={styles.overallText}>
-          {bnNumber(doneCount)}/{bnNumber(LESSONS.length)} পাঠ · {bnNumber(learnedCount)}টি শব্দ
+          {bnNumber(doneCount)}/{bnNumber(lessons.length)} {track.id === 'story' ? 'পর্ব' : 'পাঠ'} · মোট {bnNumber(learned.length)}টি শব্দ শিখেছেন
         </Text>
       </View>
 
       {due.length > 0 && (
-        <Pressable
-          style={({ pressed }) => [styles.review, pressed && styles.pressed]}
+        <Practice
+          icon="refresh-circle"
+          title="আজকের ঝালাই"
+          body={`${bnNumber(due.length)}টি শব্দ ভুলে যাওয়ার আগে মনে করে নিন`}
           onPress={() => router.push('/lesson/review')}
-          accessibilityRole="button"
-        >
-          <Ionicons name="refresh-circle" size={40} color={colors.nur[600]} />
-          <View style={styles.flex}>
-            <Text style={styles.reviewTitle}>আজকের ঝালাই</Text>
-            <Text style={styles.reviewBody}>{bnNumber(due.length)}টি শব্দ ভুলে যাওয়ার আগে মনে করে নিন</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.nur[600]} />
-        </Pressable>
+        />
+      )}
+      {learned.filter(canHear).length >= MIN_WORDS_TO_LISTEN && (
+        <Practice
+          icon="headset"
+          title="শুনে চিনুন"
+          body="তেলাওয়াত শুনে শেখা শব্দ খুঁজে বের করুন"
+          onPress={() => router.push('/lesson/listen')}
+        />
       )}
 
-      {UNITS.map((unit) => (
+      {track.units.map((unit) => (
         <Unit
-          key={unit.surahId}
+          key={unit.id}
           unit={unit}
-          isOpen={unit.surahId === openId}
-          isCurrent={unit.surahId === currentId}
+          isOpen={unit.id === openUnitId}
+          isCurrent={unit.id === currentUnitId}
           stateOf={stateOf}
-          onToggle={() => setChosenId(unit.surahId === openId ? null : unit.surahId)}
+          onToggle={() => setChosenUnitId(unit.id === openUnitId ? null : unit.id)}
           onLesson={(id) => router.push(`/lesson/${id}`)}
         />
       ))}
+      {track.id === 'salah' && (
+        <Text style={styles.note}>হাদিসে একই জায়গায় একাধিক দোয়া আছে। আপনার শেখা দোয়াটি একটু আলাদা হতে পারে।</Text>
+      )}
     </ScrollView>
+  );
+}
+
+interface PracticeProps {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  title: string;
+  body: string;
+  onPress: () => void;
+}
+
+function Practice({ icon, title, body, onPress }: PracticeProps) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.review, pressed && styles.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+    >
+      <Ionicons name={icon} size={36} color={colors.nur[600]} />
+      <View style={styles.flex}>
+        <Text style={styles.reviewTitle}>{title}</Text>
+        <Text style={styles.reviewBody}>{body}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={colors.nur[600]} />
+    </Pressable>
   );
 }
 
@@ -96,7 +152,7 @@ function Unit({ unit, isOpen, isCurrent, stateOf, onToggle, onLesson }: UnitProp
         aria-expanded={isOpen}
       >
         <View style={styles.flex}>
-          <Text style={styles.unitName}>সূরা {unit.name}</Text>
+          <Text style={styles.unitName}>{unit.title}</Text>
           <Text style={[styles.unitHook, isComplete && styles.unitComplete]}>
             {isComplete ? 'আলহামদুলিল্লাহ, সম্পূর্ণ' : unit.hook}
           </Text>
@@ -120,7 +176,7 @@ function Unit({ unit, isOpen, isCurrent, stateOf, onToggle, onLesson }: UnitProp
                 onPress={() => onLesson(lesson.id)}
                 disabled={state === 'locked'}
                 accessibilityRole="button"
-                accessibilityLabel={`সূরা ${unit.name}, পাঠ ${bnNumber(i + 1)}`}
+                accessibilityLabel={`${unit.title}, ${lesson.story ? 'পর্ব' : 'পাঠ'} ${bnNumber(i + 1)}`}
               >
                 {i < unit.lessons.length - 1 && (
                   <View style={[styles.line, state === 'done' && styles.lineDone]} />
@@ -132,7 +188,7 @@ function Unit({ unit, isOpen, isCurrent, stateOf, onToggle, onLesson }: UnitProp
                 </View>
                 <View style={styles.flex}>
                   <Text style={[styles.lessonTitle, state === 'locked' && styles.muted]}>
-                    পাঠ {bnNumber(i + 1)} · {bnNumber(lesson.words.length)}টি শব্দ
+                    {lesson.title ?? `পাঠ ${bnNumber(i + 1)} · ${bnNumber(lesson.words.length)}টি শব্দ`}
                   </Text>
                   <Text style={[styles.lessonWords, state === 'locked' && styles.muted]} numberOfLines={1}>
                     {lesson.words.slice(0, 3).map((ref) => WORDS[ref].ar).join('  ')}
@@ -156,6 +212,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { opacity: 0.7 },
   title: { fontSize: 24, lineHeight: 36, fontFamily: fonts.bengaliBold, color: colors.midnight[800] },
+  tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, backgroundColor: colors.nur[200], marginTop: 8, marginBottom: 10 },
+  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderRadius: 12 },
+  tabChosen: { backgroundColor: colors.white },
+  tabText: { fontSize: 15, lineHeight: 22, fontFamily: fonts.bengaliMedium, color: colors.nur[800], textAlign: 'center' },
+  tabTextChosen: { fontFamily: fonts.bengaliBold, color: colors.sakina[800] },
+  note: { fontSize: 14, lineHeight: 22, fontFamily: fonts.bengali, color: colors.midnight[400], textAlign: 'center', marginTop: 8 },
   subtitle: { fontSize: 15, lineHeight: 23, fontFamily: fonts.bengali, color: colors.midnight[400] },
   overall: { marginTop: 14, marginBottom: 18, gap: 6 },
   track: { height: 10, borderRadius: 5, backgroundColor: colors.nur[200], overflow: 'hidden' },
