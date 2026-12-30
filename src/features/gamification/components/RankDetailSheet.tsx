@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   },
   currentBadgeText: {
     fontFamily: fonts.bengaliBold,
-    fontSize: 12,
+    fontSize: 13,
     color: colors.white,
   },
   coinRow: {

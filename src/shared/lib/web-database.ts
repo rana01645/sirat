@@ -23,6 +23,9 @@ const ROW_GROUPS = {
     'journal_entries',
     'bookmarks',
     'learned_words',
+    'completed_lessons',
+    'word_reviews',
+    'mood_ayahs_seen',
   ],
   cache: ['context_cache'],
 } as const;

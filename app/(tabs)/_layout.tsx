@@ -1,67 +1,53 @@
 import React from 'react';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 
-import Colors from '@/constants/Colors';
-import { useColorScheme } from '@/components/useColorScheme';
 import { useGamificationHydration } from '@/src/features/gamification/hooks/useGamificationSync';
+import { colors, fonts } from '@/src/shared/lib/theme';
 
-function TabBarIcon(props: {
-  name: React.ComponentProps<typeof FontAwesome>['name'];
-  color: string;
-}) {
-  return <FontAwesome size={24} style={{ marginBottom: -3 }} {...props} />;
-}
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+const TABS: { name: string; title: string; icon: IconName; activeIcon: IconName }[] = [
+  { name: 'index', title: 'হোম', icon: 'home-outline', activeIcon: 'home' },
+  { name: 'journey', title: 'যাত্রা', icon: 'footsteps-outline', activeIcon: 'footsteps' },
+  { name: 'reader', title: 'কুরআন', icon: 'book-outline', activeIcon: 'book' },
+  { name: 'vocabulary', title: 'শব্দ', icon: 'language-outline', activeIcon: 'language' },
+  { name: 'profile', title: 'প্রোফাইল', icon: 'person-outline', activeIcon: 'person' },
+];
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
   useGamificationHydration();
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
+        tabBarActiveTintColor: colors.sakina[700],
+        tabBarInactiveTintColor: colors.midnight[400],
+        tabBarLabelStyle: { fontSize: 13, lineHeight: 20, fontFamily: fonts.bengaliMedium },
+        tabBarLabelPosition: 'below-icon',
         tabBarStyle: {
-          borderTopWidth: 0.5,
-          borderTopColor: colorScheme === 'dark' ? '#2A2A40' : '#E5E5E5',
+          height: 64,
+          paddingTop: 6,
+          borderTopWidth: 1,
+          borderTopColor: colors.nur[200],
+          backgroundColor: colors.white,
         },
+        // Keeps lines readable on tablets and computers
+        sceneStyle: { width: '100%', maxWidth: 720, alignSelf: 'center', backgroundColor: colors.nur[50] },
       }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <TabBarIcon name="sun-o" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="reader"
-        options={{
-          title: 'Reader',
-          tabBarIcon: ({ color }) => <TabBarIcon name="book" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="discovery"
-        options={{
-          title: 'Discovery',
-          tabBarIcon: ({ color }) => <TabBarIcon name="compass" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="vocabulary"
-        options={{
-          title: 'শব্দ',
-          tabBarIcon: ({ color }) => <TabBarIcon name="language" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color }) => <TabBarIcon name="user" color={color} />,
-        }}
-      />
+      {TABS.map(({ name, title, icon, activeIcon }) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            title,
+            tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? activeIcon : icon} size={24} color={color} />,
+          }}
+        />
+      ))}
+      {/* Opened from the home screen */}
+      <Tabs.Screen name="discovery" options={{ title: 'মন ও আয়াত', href: null }} />
     </Tabs>
   );
 }

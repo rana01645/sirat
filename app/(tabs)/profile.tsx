@@ -10,6 +10,7 @@ import { FadeInView } from '@/src/shared/components/FadeInView';
 import type { BottomSheetModalRef } from '@/src/shared/components/BottomSheetModal';
 import { RankDetailSheet } from '@/src/features/gamification/components/RankDetailSheet';
 import { useUserStore } from '@/src/shared/stores/userStore';
+import { bnNumber } from '@/src/shared/lib/bengali';
 import { colors, fonts, spacing, STATUS_BAR_OFFSET } from '@/src/shared/lib/theme';
 
 export default function ProfileScreen() {
@@ -66,10 +67,10 @@ export default function ProfileScreen() {
 
             <View style={styles.completionStats}>
               <Text style={styles.completionBig}>
-                {stats ? `${Math.round(stats.completionPercent * 100)}%` : '—'}
+                {stats ? `${bnNumber((stats.completionPercent * 100).toFixed(stats.completionPercent < 0.1 ? 1 : 0))}%` : '—'}
               </Text>
               <Text style={styles.completionSub}>
-                {stats ? `${stats.totalUniqueAyahsRead} / ${stats.totalAyahs} আয়াত` : 'লোড হচ্ছে...'}
+                {stats ? bnNumber(`${stats.totalUniqueAyahsRead} / ${stats.totalAyahs} আয়াত`) : 'লোড হচ্ছে...'}
               </Text>
             </View>
 
@@ -84,7 +85,7 @@ export default function ProfileScreen() {
                 <View style={styles.continueBtnInner}>
                   <Ionicons name="play-circle-outline" size={20} color={colors.sakina[700]} />
                   <Text style={styles.continueBtnText}>
-                    পড়া চালিয়ে যান — {stats.lastSurahName} : {stats.lastAyahNumber}
+                    পড়া চালিয়ে যান — {stats.lastSurahName}, আয়াত {bnNumber(stats.lastAyahNumber)}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.midnight[300]} />
@@ -95,27 +96,26 @@ export default function ProfileScreen() {
 
         {/* ── Surah Progress (recent) ── */}
         {stats && stats.surahProgress.length > 0 && (
-          <FadeInView delay={200} slideUp>
+          <FadeInView delay={100} slideUp>
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { marginBottom: 12 }]}>সূরা অগ্রগতি</Text>
               {stats.surahProgress.slice(0, 5).map((sp) => (
                 <SurahProgressRow key={sp.surahId} item={sp} onPress={navigateToSurah} />
               ))}
               {stats.surahProgress.length > 5 && (
-                <Text style={styles.moreText}>+ আরো {stats.surahProgress.length - 5}টি সূরা পড়া হয়েছে</Text>
+                <Text style={styles.moreText}>+ আরো {bnNumber(stats.surahProgress.length - 5)}টি সূরা পড়া হয়েছে</Text>
               )}
             </View>
           </FadeInView>
         )}
 
         {/* ── Rank Card ── */}
-        <FadeInView delay={300} slideUp>
+        <FadeInView delay={100} slideUp>
           <Pressable onPress={() => rankSheetRef.current?.open()} style={styles.rankCard}>
             <View style={styles.rankTapHint}>
               <Text style={styles.rankArabic}>{currentRank.titleArabic}</Text>
               <Ionicons name="chevron-forward" size={18} color={colors.midnight[300]} />
             </View>
-            <Text style={styles.rankEnglish}>{currentRank.titleEnglish}</Text>
             <Text style={styles.rankBengali}>{currentRank.titleBengali}</Text>
 
             {nextRank && (
@@ -124,7 +124,7 @@ export default function ProfileScreen() {
                   <View style={[styles.progressFill, { width: trackW * progressToNextRank }]} />
                 </View>
                 <Text style={styles.progressText}>
-                  {ilmCoins} / {nextRank.minCoins} কয়েন — {nextRank.titleBengali}
+                  {bnNumber(ilmCoins)} / {bnNumber(nextRank.minCoins)} কয়েন — {nextRank.titleBengali}
                 </Text>
               </View>
             )}
@@ -134,26 +134,26 @@ export default function ProfileScreen() {
         </FadeInView>
 
         {/* Motivation */}
-        <FadeInView delay={400} slideUp>
+        <FadeInView delay={100} slideUp>
           <Text style={styles.motivation}>
             &ldquo;{currentRank.motivationTextBengali}&rdquo;
           </Text>
         </FadeInView>
 
         {/* ── Stats Grid ── */}
-        <FadeInView delay={500} slideUp>
+        <FadeInView delay={100} slideUp>
           <View style={styles.statsGrid}>
             <StatCard title="ইলম কয়েন" value={String(ilmCoins)} iconName="star-circle-outline" iconFamily="mci" />
             <StatCard title="নূর লেভেল" value={`${nurLevel}/10`} iconName="sunny-outline" iconFamily="ion" />
             <StatCard title="পঠিত আয়াত" value={String(stats?.totalUniqueAyahsRead ?? 0)} iconName="book-outline" iconFamily="ion" />
-            <StatCard title="স্ট্রিক" value={`${currentStreak} দিন`} iconName="flame-outline" iconFamily="ion" />
-            <StatCard title="সেরা স্ট্রিক" value={`${longestStreak} দিন`} iconName="trophy-outline" iconFamily="ion" />
+            <StatCard title="ধারাবাহিকতা" value={`${currentStreak} দিন`} iconName="flame-outline" iconFamily="ion" />
+            <StatCard title="সেরা ধারাবাহিকতা" value={`${longestStreak} দিন`} iconName="trophy-outline" iconFamily="ion" />
             <StatCard title="লেভেল" value={readingLevel === 'beginner' ? 'শুরু' : readingLevel === 'intermediate' ? 'মধ্যম' : 'উন্নত'} iconName="bar-chart-outline" iconFamily="ion" />
           </View>
         </FadeInView>
 
         {/* ── Notes / Journal ── */}
-        <FadeInView delay={600} slideUp>
+        <FadeInView delay={100} slideUp>
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Ionicons name="journal-outline" size={20} color={colors.sakina[600]} />
@@ -177,7 +177,7 @@ export default function ProfileScreen() {
         </FadeInView>
 
         {/* ── Bookmarks ── */}
-        <FadeInView delay={700} slideUp>
+        <FadeInView delay={100} slideUp>
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Ionicons name="heart" size={20} color="#E05858" />
@@ -221,14 +221,14 @@ function SurahProgressRow({ item, onPress }: { item: { surahId: number; nameArab
   return (
     <Pressable style={styles.surahRow} onPress={() => onPress(item.surahId)}>
       <View style={styles.surahRowLeft}>
-        <Text style={styles.surahRowNum}>{item.surahId}</Text>
+        <Text style={styles.surahRowNum}>{bnNumber(item.surahId)}</Text>
         <View>
           <Text style={styles.surahRowName}>{item.nameBengali}</Text>
           <Text style={styles.surahRowArabic}>{item.nameArabic}</Text>
         </View>
       </View>
       <View style={styles.surahRowRight}>
-        <Text style={styles.surahRowCount}>{item.versesRead}/{item.versesCount}</Text>
+        <Text style={styles.surahRowCount}>{bnNumber(`${item.versesRead}/${item.versesCount}`)}</Text>
         <View style={styles.surahBar} onLayout={(e) => setBarW(e.nativeEvent.layout.width)}>
           <View style={[
             styles.surahBarFill,
@@ -247,7 +247,7 @@ function NoteCard({ entry, onDelete, onPress }: { entry: JournalEntry; onDelete:
     <Pressable style={styles.noteCard} onPress={() => onPress(entry.surahId)}>
       <View style={styles.noteHeader}>
         <Text style={styles.noteRef}>
-          সূরা {entry.surahNameBengali} — {entry.surahId}:{entry.verseNumber}
+          সূরা {entry.surahNameBengali} — {bnNumber(`${entry.surahId}:${entry.verseNumber}`)}
         </Text>
         <Pressable onPress={() => onDelete(entry.id)} hitSlop={12}>
           <Ionicons name="trash-outline" size={16} color={colors.midnight[300]} />
@@ -256,7 +256,7 @@ function NoteCard({ entry, onDelete, onPress }: { entry: JournalEntry; onDelete:
       <Text style={styles.noteArabic} numberOfLines={1}>{entry.textArabic}</Text>
       <Text style={styles.noteReflection}>{entry.reflectionText}</Text>
       {entry.createdAt && (
-        <Text style={styles.noteDate}>{entry.createdAt.split('T')[0]}</Text>
+        <Text style={styles.noteDate}>{bnNumber(entry.createdAt.split('T')[0])}</Text>
       )}
     </Pressable>
   );
@@ -267,7 +267,7 @@ function BookmarkCard({ bookmark, onRemove, onPress }: { bookmark: BookmarkedAya
     <Pressable style={styles.noteCard} onPress={() => onPress(bookmark.surahId)}>
       <View style={styles.noteHeader}>
         <Text style={styles.noteRef}>
-          সূরা {bookmark.surahNameBengali} — {bookmark.surahId}:{bookmark.verseNumber}
+          সূরা {bookmark.surahNameBengali} — {bnNumber(`${bookmark.surahId}:${bookmark.verseNumber}`)}
         </Text>
         <Pressable onPress={() => onRemove(bookmark.id)} hitSlop={12}>
           <Ionicons name="heart-dislike-outline" size={16} color={colors.midnight[300]} />
@@ -276,7 +276,7 @@ function BookmarkCard({ bookmark, onRemove, onPress }: { bookmark: BookmarkedAya
       <Text style={styles.noteArabic} numberOfLines={2}>{bookmark.textArabic}</Text>
       <Text style={styles.bookmarkBengali} numberOfLines={2}>{bookmark.textBengali}</Text>
       {bookmark.createdAt && (
-        <Text style={styles.noteDate}>{bookmark.createdAt.split('T')[0]}</Text>
+        <Text style={styles.noteDate}>{bnNumber(bookmark.createdAt.split('T')[0])}</Text>
       )}
     </Pressable>
   );
@@ -287,7 +287,7 @@ function StatCard({ title, value, iconName, iconFamily }: { title: string; value
   return (
     <View style={styles.statCard}>
       <IconComponent name={iconName as never} size={24} color={colors.sakina[500]} />
-      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statValue}>{bnNumber(value)}</Text>
       <Text style={styles.statTitle}>{title}</Text>
     </View>
   );
@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   surahRowNum: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: colors.midnight[300],
     width: 24,
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
     width: 80,
   },
   surahRowCount: {
-    fontSize: 12,
+    fontSize: 13,
     color: colors.midnight[400],
     marginBottom: 4,
   },
@@ -499,17 +499,10 @@ const styles = StyleSheet.create({
   },
   rankTapLabel: {
     fontFamily: fonts.bengali,
-    fontSize: 12,
+    fontSize: 13,
     color: colors.sakina[600],
     textAlign: 'center',
     marginTop: 10,
-  },
-  rankEnglish: {
-    fontSize: 17,
-    textAlign: 'center',
-    fontWeight: '600',
-    color: colors.midnight[600],
-    marginBottom: 4,
   },
   rankBengali: {
     fontSize: 14,
@@ -533,7 +526,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   progressText: {
-    fontSize: 12,
+    fontSize: 13,
     color: colors.midnight[300],
     textAlign: 'center',
     marginTop: 8,
@@ -576,7 +569,7 @@ const styles = StyleSheet.create({
     color: colors.midnight[600],
   },
   statTitle: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: fonts.bengali,
     color: colors.midnight[300],
     textAlign: 'center',
@@ -614,7 +607,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   noteRef: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: fonts.bengaliMedium,
     color: colors.sakina[600],
   },
@@ -638,7 +631,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   noteDate: {
-    fontSize: 11,
+    fontSize: 13,
     color: colors.midnight[200],
     marginTop: 8,
     textAlign: 'right',

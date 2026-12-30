@@ -33,6 +33,20 @@ const USER_TABLES_SQL = `
     learned_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (word_id) REFERENCES words(id)
   );
+  CREATE TABLE IF NOT EXISTS completed_lessons (
+    lesson_id TEXT PRIMARY KEY,
+    completed_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE IF NOT EXISTS word_reviews (
+    word_ref TEXT PRIMARY KEY, -- surah:verse:position
+    stage INTEGER NOT NULL DEFAULT 0,
+    due_date TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE IF NOT EXISTS mood_ayahs_seen (
+    verse_key TEXT PRIMARY KEY,
+    seen_at INTEGER NOT NULL -- milliseconds, to order ayahs seen in one sitting
+  );
   CREATE TABLE IF NOT EXISTS context_cache (
     verse_key TEXT PRIMARY KEY,
     nuzul_story TEXT NOT NULL,

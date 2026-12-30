@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts, spacing } from '@/src/shared/lib/theme';
+import { bnNumber, searchable, surahName } from '@/src/shared/lib/bengali';
 import type { Surah } from '@/src/types/quran';
 
 interface SurahPickerProps {
@@ -22,15 +23,6 @@ interface SurahPickerProps {
   currentSurahId: number;
   onSelect: (surahId: number) => void;
   onClose: () => void;
-}
-
-// Convert Western digits to Bengali digits for verse counts
-function toBengaliDigits(n: number): string {
-  const bengaliDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-  return String(n)
-    .split('')
-    .map((d) => bengaliDigits[Number(d)] ?? d)
-    .join('');
 }
 
 export function SurahPicker({
@@ -44,12 +36,13 @@ export function SurahPicker({
 
   const filtered = useMemo(() => {
     if (!search.trim()) return surahs;
-    const q = search.trim().toLowerCase();
+    const q = searchable(search);
     return surahs.filter(
       (s) =>
-        s.name_arabic.includes(q) ||
-        s.name_bengali.toLowerCase().includes(q) ||
-        String(s.id) === q
+        s.name_arabic.includes(search.trim()) ||
+        searchable(surahName(s.id)).includes(q) ||
+        String(s.id) === q ||
+        bnNumber(s.id) === q
     );
   }, [surahs, search]);
 
@@ -72,16 +65,16 @@ export function SurahPicker({
           {/* Surah number */}
           <View style={[styles.numberBadge, isActive && styles.numberBadgeActive]}>
             <Text style={[styles.numberText, isActive && styles.numberTextActive]}>
-              {item.id}
+              {bnNumber(item.id)}
             </Text>
           </View>
 
           {/* Names & meta */}
           <View style={styles.rowCenter}>
-            <Text style={styles.rowBengali}>{item.name_bengali}</Text>
+            <Text style={styles.rowBengali}>{surahName(item.id)}</Text>
             <Text style={styles.rowMeta}>
               {item.revelation_place === 'makkah' ? 'মাক্কী' : 'মাদানী'} •{' '}
-              {toBengaliDigits(item.verses_count)} আয়াত
+              {bnNumber(item.verses_count)} আয়াত
             </Text>
           </View>
 
@@ -238,9 +231,9 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   rowMeta: {
-    fontSize: 12,
+    fontSize: 14,
     fontFamily: fonts.bengali,
-    color: colors.midnight[300],
+    color: colors.midnight[400],
   },
   rowArabic: {
     fontSize: 20,

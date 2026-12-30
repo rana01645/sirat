@@ -21,13 +21,14 @@ import { TafsirSheet } from '@/src/features/reader/components/TafsirSheet';
 import { NotesSheet } from '@/src/features/reader/components/NotesSheet';
 import { ContextSheet } from '@/src/features/reader/components/ContextSheet';
 import { useContextTafsir } from '@/src/features/reader/hooks/useContextTafsir';
+import { bnNumber, surahName } from '@/src/shared/lib/bengali';
 import { FadeInView } from '@/src/shared/components/FadeInView';
 import { colors, fonts, spacing, STATUS_BAR_OFFSET } from '@/src/shared/lib/theme';
 import { localDateStr } from '@/src/shared/lib/date';
 import type { Ayah, WordInAyah } from '@/src/types/quran';
 
 export default function ReaderScreen() {
-  const params = useLocalSearchParams<{ surahId?: string }>();
+  const params = useLocalSearchParams<{ surahId?: string; ayahId?: string; at?: string }>();
   const [currentSurahId, setCurrentSurahId] = useState(1);
   const [initialLoaded, setInitialLoaded] = useState(false);
   const [resumeAyahId, setResumeAyahId] = useState<number | null>(null);
@@ -43,16 +44,18 @@ export default function ReaderScreen() {
   const readDate = useRef(localDateStr());
   const { db } = useDatabaseContext();
 
-  // Navigate to surah from route params (e.g. from Profile)
+  // Navigate to surah (and ayah) from route params, e.g. from Profile or a mood.
+  // `at` changes on every visit, so the same ayah can be opened twice.
   useEffect(() => {
     if (params.surahId) {
       const id = parseInt(params.surahId, 10);
       if (id >= 1 && id <= 114) {
         setCurrentSurahId(id);
         flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+        if (params.ayahId) setResumeAyahId(Number(params.ayahId));
       }
     }
-  }, [params.surahId]);
+  }, [params.surahId, params.ayahId, params.at]);
 
   // Restore last read position + load today's already-read ayah IDs
   useEffect(() => {
@@ -240,11 +243,11 @@ export default function ReaderScreen() {
     return (
       <FadeInView style={styles.surahHeader}>
         <Text style={styles.surahArabic}>{surah.name_arabic}</Text>
-        <Text style={styles.surahBengali}>{surah.name_bengali}</Text>
         <Text style={styles.surahMeta}>
-          {surah.revelation_place === 'makkah' ? 'মাক্কী' : 'মাদানী'} • {surah.verses_count} আয়াত
+          {surah.revelation_place === 'makkah' ? 'মাক্কী' : 'মাদানী'} • {bnNumber(surah.verses_count)} আয়াত
         </Text>
-        {surah.id !== 9 && (
+        {/* Al-Fatiha has it as its first ayah, At-Tawba has none */}
+        {surah.id !== 9 && surah.id !== 1 && (
           <Text style={styles.bismillah}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
         )}
       </FadeInView>
@@ -325,8 +328,11 @@ export default function ReaderScreen() {
         </Pressable>
 
         <Pressable onPress={() => setPickerVisible(true)} style={styles.navCenter}>
-          <Text style={styles.navTitle}>{surah.name_arabic}</Text>
-          <Text style={styles.navSubtitle}>{surah.name_bengali} ▾</Text>
+          <Text style={styles.navTitle}>সূরা {surahName(surah.id)}</Text>
+          <View style={styles.navChange}>
+            <Text style={styles.navSubtitle}>সূরা বদলান</Text>
+            <Ionicons name="chevron-down" size={14} color={colors.sakina[600]} />
+          </View>
         </Pressable>
 
         <Pressable
@@ -384,7 +390,7 @@ export default function ReaderScreen() {
           flatListRef.current?.scrollToOffset({ offset, animated: false });
           setTimeout(() => {
             flatListRef.current?.scrollToIndex({ index: info.index, animated: false });
-          }, 500);
+          }, 50);
         }}
         initialNumToRender={20}
       />
@@ -526,9 +532,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.sm,
   },
+  navChange: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   navTitle: {
-    fontSize: 22,
-    fontFamily: fonts.arabic,
+    fontSize: 19,
+    lineHeight: 30,
+    fontFamily: fonts.bengaliBold,
     color: colors.midnight[800],
   },
   navSubtitle: {
@@ -571,7 +579,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   audioModeText: {
-    fontSize: 12,
+    fontSize: 14,
+    lineHeight: 22,
     fontFamily: fonts.bengaliMedium,
     color: colors.midnight[400],
   },
@@ -579,17 +588,17 @@ const styles = StyleSheet.create({
     color: colors.sakina[700],
   },
   stopBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.midnight[400],
     alignItems: 'center',
     justifyContent: 'center',
   },
   reciterBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.sakina[50],
     alignItems: 'center',
     justifyContent: 'center',
@@ -659,17 +668,11 @@ const styles = StyleSheet.create({
     color: colors.midnight[800],
     marginBottom: 8,
   },
-  surahBengali: {
-    fontSize: 18,
-    fontFamily: fonts.bengaliMedium,
-    color: colors.midnight[500],
-    marginBottom: 4,
-  },
   surahMeta: {
     fontSize: 14,
     fontFamily: fonts.bengali,
-    color: colors.midnight[300],
-    marginBottom: 24,
+    color: colors.midnight[400],
+    marginBottom: 12,
   },
   bismillah: {
     fontSize: 26,

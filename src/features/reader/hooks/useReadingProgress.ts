@@ -2,6 +2,7 @@
 // Records each ayah read to reading_history, saves last position to user_progress.
 // Provides Quran completion stats.
 
+import { surahName } from '@/src/shared/lib/bengali';
 import { useState, useEffect, useCallback } from 'react';
 import { useDatabaseContext } from '@/src/shared/providers/DatabaseProvider';
 import { localDateStr } from '@/src/shared/lib/date';
@@ -79,12 +80,12 @@ export function useReadingProgress() {
         totalAyahs: TOTAL_AYAHS,
         completionPercent: totalRead / TOTAL_AYAHS,
         lastSurahId: lastRow?.surah_id ?? 1,
-        lastSurahName: lastRow?.name_bengali ?? '',
+        lastSurahName: lastRow ? surahName(lastRow.surah_id) : '',
         lastAyahNumber: lastRow?.verse_number ?? 1,
         surahProgress: surahRows.map((r) => ({
           surahId: r.surah_id,
           nameArabic: r.name_arabic,
-          nameBengali: r.name_bengali,
+          nameBengali: surahName(r.surah_id),
           versesCount: r.verses_count,
           versesRead: r.verses_read,
           percent: r.verses_read / r.verses_count,

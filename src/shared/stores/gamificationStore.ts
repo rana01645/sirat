@@ -14,6 +14,8 @@ export const COIN_REWARDS = {
   TAFSIR_READ: 5,
   NOTE_WRITTEN: 3,
   AYAH_READ: 1,
+  LESSON_COMPLETE: 10,
+  REVIEW_COMPLETE: 5,
 } as const;
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;

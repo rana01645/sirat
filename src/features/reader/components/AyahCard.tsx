@@ -8,6 +8,7 @@ import React, { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Ayah, WordInAyah } from '@/src/types/quran';
+import { bnNumber } from '@/src/shared/lib/bengali';
 import { colors, fonts } from '@/src/shared/lib/theme';
 import type { PlaybackState, AudioMode } from '@/src/features/reader/hooks/useAudioPlayer';
 
@@ -84,26 +85,45 @@ function AyahCardInner({
       {/* Verse number badge + audio button */}
       <View style={styles.topRow}>
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>{ayah.verse_number}</Text>
+          <Text style={styles.badgeText}>{bnNumber(ayah.verse_number)}</Text>
         </View>
-        {onAudioPress && (
-          <Pressable
-            onPress={() => onAudioPress(ayah)}
-            onLongPress={() => onAudioLongPress?.(ayah)}
-            style={[styles.audioBtn, showAudioActive && styles.audioBtnActive]}
-            hitSlop={8}
-          >
-            {isCurrentAudio && audioState === 'loading' ? (
-              <ActivityIndicator size="small" color={colors.sakina[600]} />
-            ) : isCurrentAudio && audioState === 'playing' ? (
-              <Ionicons name="pause" size={18} color={colors.sakina[700]} />
-            ) : isCurrentAudio && audioState === 'paused' ? (
-              <Ionicons name="play" size={18} color={colors.sakina[700]} />
-            ) : (
-              <Ionicons name="volume-medium-outline" size={18} color={colors.midnight[400]} />
-            )}
-          </Pressable>
-        )}
+        <View style={styles.topActions}>
+          {onBookmarkPress && (
+            <Pressable
+              onPress={() => onBookmarkPress(ayah)}
+              style={[styles.audioBtn, isBookmarked && styles.actionBtnBookmarked]}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel={isBookmarked ? 'প্রিয় থেকে সরান' : 'প্রিয়তে রাখুন'}
+            >
+              <Ionicons
+                name={isBookmarked ? 'heart' : 'heart-outline'}
+                size={20}
+                color={isBookmarked ? '#E05858' : colors.midnight[400]}
+              />
+            </Pressable>
+          )}
+          {onAudioPress && (
+            <Pressable
+              onPress={() => onAudioPress(ayah)}
+              onLongPress={() => onAudioLongPress?.(ayah)}
+              style={[styles.audioBtn, showAudioActive && styles.audioBtnActive]}
+              hitSlop={4}
+            accessibilityRole="button"
+            accessibilityLabel="তেলাওয়াত শুনুন"
+            >
+              {isCurrentAudio && audioState === 'loading' ? (
+                <ActivityIndicator size="small" color={colors.sakina[600]} />
+              ) : isCurrentAudio && audioState === 'playing' ? (
+                <Ionicons name="pause" size={18} color={colors.sakina[700]} />
+              ) : isCurrentAudio && audioState === 'paused' ? (
+                <Ionicons name="play" size={18} color={colors.sakina[700]} />
+              ) : (
+                <Ionicons name="volume-medium-outline" size={18} color={colors.midnight[400]} />
+              )}
+            </Pressable>
+          )}
+        </View>
       </View>
 
       {/* Arabic Text — tappable words when vocabulary data available, karaoke during audio */}
@@ -179,7 +199,7 @@ function AyahCardInner({
             onPress={() => onTafsirPress(ayah)}
             style={styles.actionBtn}
           >
-            <Ionicons name="book-outline" size={13} color={colors.sakina[700]} />
+            <Ionicons name="book-outline" size={16} color={colors.sakina[700]} />
             <Text style={styles.actionBtnText}>তাফসীর</Text>
           </Pressable>
         )}
@@ -188,7 +208,7 @@ function AyahCardInner({
             onPress={() => onContextPress(ayah)}
             style={[styles.actionBtn, styles.actionBtnContext]}
           >
-            <Ionicons name="document-text-outline" size={13} color={colors.nur[700]} />
+            <Ionicons name="document-text-outline" size={16} color={colors.nur[700]} />
             <Text style={styles.actionBtnTextContext}>শানে নুযূল</Text>
           </Pressable>
         )}
@@ -197,20 +217,8 @@ function AyahCardInner({
             onPress={() => onNotesPress(ayah)}
             style={[styles.actionBtn, styles.actionBtnNotes]}
           >
-            <Ionicons name="pencil-outline" size={13} color={colors.midnight[500]} />
+            <Ionicons name="pencil-outline" size={16} color={colors.midnight[500]} />
             <Text style={styles.actionBtnTextNotes}>নোট</Text>
-          </Pressable>
-        )}
-        {onBookmarkPress && (
-          <Pressable
-            onPress={() => onBookmarkPress(ayah)}
-            style={[styles.actionBtn, isBookmarked ? styles.actionBtnBookmarked : styles.actionBtnNotes]}
-          >
-            <Ionicons
-              name={isBookmarked ? 'heart' : 'heart-outline'}
-              size={13}
-              color={isBookmarked ? '#E05858' : colors.midnight[500]}
-            />
           </Pressable>
         )}
       </View>
@@ -240,10 +248,10 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.white,
     borderRadius: 24,
-    marginHorizontal: 20,
-    marginBottom: 20,
-    paddingHorizontal: 28,
-    paddingTop: 32,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    paddingHorizontal: 20,
+    paddingTop: 20,
     paddingBottom: 24,
     shadowColor: colors.midnight[200],
     shadowOffset: { width: 0, height: 2 },
@@ -261,18 +269,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 20,
   },
+  topActions: { flexDirection: 'row', gap: 8 },
   badge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.nur[100],
     alignItems: 'center',
     justifyContent: 'center',
   },
   audioBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.nur[100],
     alignItems: 'center',
     justifyContent: 'center',
@@ -281,7 +290,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sakina[100],
   },
   badgeText: {
-    fontSize: 12,
+    fontSize: 15,
     fontFamily: fonts.bengaliMedium,
     color: colors.nur[600],
   },
@@ -331,7 +340,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingVertical: 7,
+    paddingVertical: 9,
     paddingHorizontal: 12,
     backgroundColor: colors.sakina[50],
     borderRadius: 10,

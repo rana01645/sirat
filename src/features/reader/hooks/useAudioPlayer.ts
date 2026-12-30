@@ -101,6 +101,7 @@ export function useAudioPlayer(ayahs: Ayah[]) {
   const sequentialIndexRef = useRef<number>(-1);
   const isMountedRef = useRef(true);
   const isStoppingRef = useRef(false);
+  const playIdRef = useRef(0); // the latest request to play; older ones still loading are dropped
   const audioModeRef = useRef<AudioMode>('arabic');
 
   useEffect(() => {
@@ -134,8 +135,9 @@ export function useAudioPlayer(ayahs: Ayah[]) {
 
   // Play an MP3 from URL (Arabic CDN or Bengali local/CDN)
   const playAudioFile = useCallback(async (ayah: Ayah, mode: AudioMode): Promise<boolean> => {
+    const playId = ++playIdRef.current;
     await cleanup();
-    if (isStoppingRef.current) return false;
+    if (isStoppingRef.current || playId !== playIdRef.current) return false;
 
     let url: string;
     if (mode === 'arabic') {
@@ -152,6 +154,11 @@ export function useAudioPlayer(ayahs: Ayah[]) {
         { uri: url },
         { shouldPlay: true, progressUpdateIntervalMillis: 100 },
       );
+      // Stopped, or another ayah chosen, while this one was loading
+      if (playId !== playIdRef.current || !isMountedRef.current) {
+        await sound.unloadAsync();
+        return false;
+      }
       soundRef.current = sound;
       safeSetState({ playbackState: 'playing' });
 
@@ -175,6 +182,7 @@ export function useAudioPlayer(ayahs: Ayah[]) {
         });
       });
     } catch {
+      if (playId !== playIdRef.current) return false;
       safeSetState({ playbackState: 'idle', currentAyahId: null, audioProgress: 0 });
       return false;
     }
@@ -229,6 +237,7 @@ export function useAudioPlayer(ayahs: Ayah[]) {
   // Stop completely
   const stop = useCallback(async () => {
     isStoppingRef.current = true;
+    playIdRef.current++;
     await cleanup();
     safeSetState({ playbackState: 'idle', currentAyahId: null, isSequentialMode: false, audioProgress: 0 });
   }, [cleanup, safeSetState]);

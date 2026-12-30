@@ -3,7 +3,7 @@
 
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, type LayoutChangeEvent } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { bnNumber } from '@/src/shared/lib/bengali';
 import { colors, fonts } from '@/src/shared/lib/theme';
 import type { Rank } from '@/src/features/gamification/constants/ranks';
 
@@ -11,10 +11,9 @@ interface RankBadgeProps {
   currentRank: Rank;
   nextRank: Rank | null;
   progress: number; // 0-1
-  ilmCoins: number;
 }
 
-export function RankBadge({ currentRank, nextRank, progress, ilmCoins }: RankBadgeProps) {
+export function RankBadge({ currentRank, nextRank, progress }: RankBadgeProps) {
   const [barWidth, setBarWidth] = useState(0);
 
   return (
@@ -23,13 +22,6 @@ export function RankBadge({ currentRank, nextRank, progress, ilmCoins }: RankBad
       <View style={styles.titleRow}>
         <Text style={styles.rankArabic}>{currentRank.titleArabic}</Text>
         <Text style={styles.rankBengali}>{currentRank.titleBengali}</Text>
-      </View>
-
-      {/* Coins */}
-      <View style={styles.coinRow}>
-        <MaterialCommunityIcons name="star-circle-outline" size={20} color={colors.nur[600]} />
-        <Text style={styles.coinCount}>{ilmCoins}</Text>
-        <Text style={styles.coinLabel}>ইলম কয়েন</Text>
       </View>
 
       {/* Progress to next rank */}
@@ -42,7 +34,7 @@ export function RankBadge({ currentRank, nextRank, progress, ilmCoins }: RankBad
             <View style={[styles.progressFill, { width: barWidth * progress }]} />
           </View>
           <Text style={styles.progressLabel}>
-            পরবর্তী: {nextRank.titleBengali} ({nextRank.minCoins} কয়েন)
+            পরবর্তী: {nextRank.titleBengali} ({bnNumber(nextRank.minCoins)} কয়েন)
           </Text>
         </View>
       )}
@@ -82,38 +74,22 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bengaliBold,
     color: colors.midnight[700],
   },
-  coinRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 14,
-  },
-  coinCount: {
-    fontSize: 20,
-    fontFamily: fonts.bengaliBold,
-    color: colors.nur[600],
-  },
-  coinLabel: {
-    fontSize: 13,
-    fontFamily: fonts.bengali,
-    color: colors.midnight[400],
-  },
   progressSection: {
     gap: 6,
   },
   progressBar: {
-    height: 6,
+    height: 8,
     backgroundColor: colors.nur[100],
-    borderRadius: 3,
+    borderRadius: 4,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     backgroundColor: colors.sakina[500],
-    borderRadius: 3,
+    borderRadius: 4,
   },
   progressLabel: {
-    fontSize: 11,
+    fontSize: 14,
     fontFamily: fonts.bengali,
     color: colors.midnight[400],
   },

@@ -1,5 +1,6 @@
 // WordDetailSheet — Bottom sheet showing word meaning, root, frequency, and link to all ayahs.
 
+import { bnNumber, surahName } from '@/src/shared/lib/bengali';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, Pressable, FlatList, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -131,12 +132,12 @@ export function WordDetailSheet({
                 </View>
               ) : null}
               <View style={styles.metaChip}>
-                <Text style={styles.metaLabel}>র‍্যাংক</Text>
-                <Text style={styles.metaValue}>#{wordDetail.rank}</Text>
+                <Text style={styles.metaLabel}>ক্রম</Text>
+                <Text style={styles.metaValue}>{bnNumber(wordDetail.rank)}</Text>
               </View>
               <View style={styles.metaChip}>
                 <Text style={styles.metaLabel}>বার</Text>
-                <Text style={styles.metaValue}>{wordDetail.frequency}x</Text>
+                <Text style={styles.metaValue}>{bnNumber(wordDetail.frequency)}</Text>
               </View>
             </View>
 
@@ -145,7 +146,7 @@ export function WordDetailSheet({
               <View style={styles.coverageMotivation}>
                 <Ionicons name="sparkles" size={16} color={colors.nur[500]} />
                 <Text style={styles.coverageMotivationText}>
-                  এই শব্দ শিখলে কুরআনের আরো {((wordDetail.frequency / 77430) * 100).toFixed(1)}% বুঝবেন
+                  শব্দটি কুরআনে {bnNumber(wordDetail.frequency)} বার এসেছে
                 </Text>
               </View>
             )}
@@ -167,7 +168,7 @@ export function WordDetailSheet({
                 <Pressable style={styles.showAyahsBtn} onPress={handleShowAyahs}>
                   <Ionicons name="list-outline" size={18} color={colors.sakina[700]} />
                   <Text style={styles.showAyahsBtnText}>
-                    সব আয়াত দেখুন ({wordDetail.frequency})
+                    সব আয়াত দেখুন
                   </Text>
                 </Pressable>
               )}
@@ -177,7 +178,7 @@ export function WordDetailSheet({
             {showAyahs && (
               <View style={styles.ayahsList}>
                 <Text style={styles.ayahsHeader}>
-                  "{wordDetail.arabic}" — {ayahs.length}টি আয়াতে আছে
+                  "{wordDetail.arabic}" — {bnNumber(ayahs.length)}টি আয়াতে আছে
                 </Text>
                 <FlatList
                   data={ayahs}
@@ -188,7 +189,7 @@ export function WordDetailSheet({
                       onPress={() => onNavigateToSurah?.(item.surah_id)}
                     >
                       <Text style={styles.ayahRef}>
-                        {item.surah_name_bengali} {item.surah_id}:{item.verse_number}
+                        {surahName(item.surah_id)} {bnNumber(`${item.surah_id}:${item.verse_number}`)}
                       </Text>
                       <Text style={styles.ayahArabic} numberOfLines={1}>
                         {item.text_uthmani}
@@ -268,7 +269,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   metaLabel: {
-    fontSize: 10,
+    fontSize: 13,
     fontFamily: fonts.bengali,
     color: colors.midnight[400],
     marginBottom: 2,
@@ -348,7 +349,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   ayahRef: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: fonts.bengaliMedium,
     color: colors.sakina[600],
     marginBottom: 6,

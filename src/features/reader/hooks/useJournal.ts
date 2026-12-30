@@ -1,5 +1,6 @@
 // Hook to fetch all journal entries with verse/surah context.
 
+import { surahName } from '@/src/shared/lib/bengali';
 import { useState, useEffect, useCallback } from 'react';
 import { useDatabaseContext } from '@/src/shared/providers/DatabaseProvider';
 import { useUserStore } from '@/src/shared/stores/userStore';
@@ -52,7 +53,7 @@ export function useJournal() {
         ayahId: r.ayah_id,
         surahId: r.surah_id,
         verseNumber: r.verse_number,
-        surahNameBengali: r.name_bengali,
+        surahNameBengali: surahName(r.surah_id),
         surahNameArabic: r.name_arabic,
         textArabic: r.text_uthmani,
         textBengali: r.text_bengali,

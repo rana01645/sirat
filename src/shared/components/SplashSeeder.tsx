@@ -4,7 +4,7 @@
 
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Lantern } from '@/src/shared/components/Lantern';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -14,7 +14,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { FADE_CONFIG, NUR_PULSE_CONFIG } from '@/src/shared/lib/animations';
-import { colors } from '@/src/shared/lib/theme';
+import { colors, fonts } from '@/src/shared/lib/theme';
 
 export function SplashSeeder() {
   const opacity = useSharedValue(0);
@@ -59,11 +59,7 @@ export function SplashSeeder() {
     <Animated.View style={[containerAnimStyle, styles.container]}>
       {/* Soft glowing circle — Nur metaphor */}
       <Animated.View style={[glowAnimStyle, styles.glowWrapper]}>
-        <View style={styles.outerGlow}>
-          <View style={styles.innerGlow}>
-            <MaterialCommunityIcons name="mosque" size={48} color={colors.sakina[400]} />
-          </View>
-        </View>
+        <Lantern size={140} level={5} />
       </Animated.View>
 
       {/* Bengali primary text */}
@@ -72,7 +68,7 @@ export function SplashSeeder() {
           আপনার যাত্রা প্রস্তুত করা হচ্ছে...
         </Text>
         <Text style={styles.subtitleText}>
-          Preparing your journey...
+          প্রথমবার একটু সময় লাগতে পারে
         </Text>
       </Animated.View>
     </Animated.View>
@@ -88,39 +84,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   glowWrapper: {
-    marginBottom: 64,
-  },
-  outerGlow: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    backgroundColor: `${colors.nur[200]}99`,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  innerGlow: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: `${colors.nur[300]}80`,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mosqueEmoji: {
-    fontSize: 32,
+    marginBottom: 32,
   },
   textContainer: {
     alignItems: 'center',
   },
   titleText: {
     fontSize: 20,
-    fontWeight: '600',
+    fontFamily: fonts.bengaliBold,
+    lineHeight: 32,
     color: colors.midnight[600],
     textAlign: 'center',
     marginBottom: 12,
   },
   subtitleText: {
-    fontSize: 14,
+    fontSize: 15,
+    lineHeight: 24,
+    fontFamily: fonts.bengali,
     color: colors.midnight[400],
     textAlign: 'center',
   },

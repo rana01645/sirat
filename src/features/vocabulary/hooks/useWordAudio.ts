@@ -12,7 +12,7 @@ function padThree(n: number): string {
   return String(n).padStart(3, '0');
 }
 
-function getWordAudioUrl(surahId: number, verseNumber: number, wordPosition: number): string {
+export function getWordAudioUrl(surahId: number, verseNumber: number, wordPosition: number): string {
   return `https://audio.qurancdn.com/wbw/${padThree(surahId)}_${padThree(verseNumber)}_${padThree(wordPosition)}.mp3`;
 }
 
